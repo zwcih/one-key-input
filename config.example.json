@@ -29,7 +29,7 @@
     "endpoint": "https://YOUR-RESOURCE.openai.azure.com/",
     "key": "YOUR_AZURE_OPENAI_KEY",
     "deployment": "gpt-4o-audio-preview",
-    "api_version": "2024-08-01-preview",
+    "api_version": "2025-01-01-preview",
     "include_context": true
   },
   "inject": {

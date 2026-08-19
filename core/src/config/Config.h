@@ -37,7 +37,7 @@ struct LlmSpeechConfig {
     std::string endpoint;
     std::string key;
     std::string deployment  = "gpt-4o-audio-preview"; // audio-capable model
-    std::string api_version = "2024-08-01-preview";
+    std::string api_version = "2025-01-01-preview";   // must support audio input
     int         max_tokens  = 2000;
     // Whether to attach the refine context block (vocab / focus context) to
     // the request. Mirrors polish.use_context but scoped to this mode.

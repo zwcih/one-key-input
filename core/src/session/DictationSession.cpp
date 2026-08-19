@@ -179,6 +179,13 @@ void DictationSession::StartRecording(Mode mode) {
     // ASR engine live for streaming partials.
     std::function<void(const int16_t*, size_t)> on_pcm;
     if (UseLlmSpeech()) {
+        {
+            // Pre-reserve ~30s (16k mono) so the capture callback doesn't
+            // repeatedly reallocate under the lock mid-utterance. The vector
+            // still grows if the user talks longer.
+            std::lock_guard<std::mutex> lk(audio_mu_);
+            audio_buf_.reserve(16000 * 30);
+        }
         on_pcm = [this](const int16_t* pcm, size_t n){
             std::lock_guard<std::mutex> lk(audio_mu_);
             audio_buf_.insert(audio_buf_.end(), pcm, pcm + n);

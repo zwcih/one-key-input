@@ -338,7 +338,7 @@ TEST(Config, InputModeDefaultsToStt) {
     // llm_speech block carries its documented defaults.
     EXPECT_EQ(c.llm_speech.provider, "openai-azure");
     EXPECT_EQ(c.llm_speech.deployment, "gpt-4o-audio-preview");
-    EXPECT_EQ(c.llm_speech.api_version, "2024-08-01-preview");
+    EXPECT_EQ(c.llm_speech.api_version, "2025-01-01-preview");
     EXPECT_TRUE(c.llm_speech.include_context);
 }
 
