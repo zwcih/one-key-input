@@ -28,6 +28,22 @@ struct InjectConfig {
     std::string mode = "sendinput"; // sendinput | clipboard | auto
 };
 
+// LLM-speech input mode. Instead of ASR → refine, the recorded audio is sent
+// straight to an audio-capable multimodal LLM together with the same refine
+// context, which returns already-polished text in one shot. Non-streaming.
+// Only consulted when AppConfig.input_mode == "llm_speech".
+struct LlmSpeechConfig {
+    std::string provider    = "openai-azure"; // openai-azure | openai
+    std::string endpoint;
+    std::string key;
+    std::string deployment  = "gpt-4o-audio-preview"; // audio-capable model
+    std::string api_version = "2024-08-01-preview";
+    int         max_tokens  = 2000;
+    // Whether to attach the refine context block (vocab / focus context) to
+    // the request. Mirrors polish.use_context but scoped to this mode.
+    bool        include_context = true;
+};
+
 struct HotkeyConfig {
     std::string key         = "f9";
     int         min_hold_ms = 250;
@@ -70,8 +86,18 @@ struct TranslateConfig {
 };
 
 struct AppConfig {
+    // Selects how a dictation is turned into text:
+    //   "stt"        — Azure Speech (or local) streaming ASR followed by an
+    //                  independent LLM refine step. Streaming, default.
+    //   "llm_speech" — audio sent straight to an audio-capable LLM which
+    //                  returns already-polished text in one request. No
+    //                  separate refine step. Not streaming.
+    // Defaults to "stt" so pre-existing configs keep their current behavior.
+    std::string     input_mode = "stt";
+
     AsrConfig       asr;
     PolishConfig    polish;
+    LlmSpeechConfig llm_speech;
     InjectConfig    inject;
     HotkeyConfig    hotkey;
     SoundConfig     sound;

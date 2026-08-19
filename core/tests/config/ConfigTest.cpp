@@ -330,3 +330,68 @@ TEST(Config, HotkeyBehaviorAcceptsToggle) {
     AppConfig c = Load(p);
     EXPECT_EQ(c.hotkey.behavior, "toggle");
 }
+
+TEST(Config, InputModeDefaultsToStt) {
+    auto p = WriteTempConfig("{}", "input-default");
+    AppConfig c = Load(p);
+    EXPECT_EQ(c.input_mode, "stt");
+    // llm_speech block carries its documented defaults.
+    EXPECT_EQ(c.llm_speech.provider, "openai-azure");
+    EXPECT_EQ(c.llm_speech.deployment, "gpt-4o-audio-preview");
+    EXPECT_EQ(c.llm_speech.api_version, "2024-08-01-preview");
+    EXPECT_TRUE(c.llm_speech.include_context);
+}
+
+TEST(Config, InputModeLlmSpeechWithBlock) {
+    json j = {
+        {"input_mode", "llm_speech"},
+        {"llm_speech", {
+            {"provider", "openai"},
+            {"endpoint", "https://api.openai.com"},
+            {"key", "sk-audio"},
+            {"deployment", "gpt-4o-audio-preview"},
+            {"api_version", "2025-01-01-preview"},
+            {"max_tokens", 512},
+            {"include_context", false},
+        }},
+    };
+    auto p = WriteTempConfig(j.dump(), "input-llm");
+    AppConfig c = Load(p);
+    EXPECT_EQ(c.input_mode, "llm_speech");
+    EXPECT_EQ(c.llm_speech.provider, "openai");
+    EXPECT_EQ(c.llm_speech.endpoint, "https://api.openai.com");
+    EXPECT_EQ(c.llm_speech.key, "sk-audio");
+    EXPECT_EQ(c.llm_speech.deployment, "gpt-4o-audio-preview");
+    EXPECT_EQ(c.llm_speech.api_version, "2025-01-01-preview");
+    EXPECT_EQ(c.llm_speech.max_tokens, 512);
+    EXPECT_FALSE(c.llm_speech.include_context);
+}
+
+TEST(Config, InputModeUnknownFallsBackToStt) {
+    json j = { {"input_mode", "magic"} };
+    auto p = WriteTempConfig(j.dump(), "input-bad");
+    AppConfig c = Load(p);
+    EXPECT_EQ(c.input_mode, "stt");
+}
+
+TEST(Config, IsFirstRunTrueWhenLlmSpeechKeyMissing) {
+    AppConfig c;
+    c.input_mode = "llm_speech";
+    // ASR + polish keys filled, but the audio LLM key is empty.
+    c.asr.provider = "azure-rest";
+    c.asr.provider_options["key"] = "valid-azure";
+    c.polish.provider = "openai-azure";
+    c.polish.provider_options["key"] = "valid-oai";
+    EXPECT_TRUE(IsFirstRun(c));
+}
+
+TEST(Config, IsFirstRunFalseWhenLlmSpeechKeyFilled) {
+    AppConfig c;
+    c.input_mode = "llm_speech";
+    c.asr.provider = "azure-rest";
+    c.asr.provider_options["key"] = "valid-azure";
+    c.polish.provider = "openai-azure";
+    c.polish.provider_options["key"] = "valid-oai";
+    c.llm_speech.key = "sk-audio";
+    EXPECT_FALSE(IsFirstRun(c));
+}

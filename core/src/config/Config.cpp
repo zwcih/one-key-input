@@ -82,6 +82,23 @@ AppConfig Parse(const std::string& body) {
             c.polish.provider_options.merge_patch(p["provider_options"]);
         }
     }
+    // Input mode selector + llm_speech settings.
+    GetOpt(j, "input_mode", c.input_mode);
+    if (c.input_mode != "stt" && c.input_mode != "llm_speech") {
+        spdlog::warn("[config] unknown input_mode '{}' — falling back to stt",
+                     c.input_mode);
+        c.input_mode = "stt";
+    }
+    if (j.contains("llm_speech") && j["llm_speech"].is_object()) {
+        const auto& l = j["llm_speech"];
+        GetOpt(l, "provider",        c.llm_speech.provider);
+        GetOpt(l, "endpoint",        c.llm_speech.endpoint);
+        GetOpt(l, "key",             c.llm_speech.key);
+        GetOpt(l, "deployment",      c.llm_speech.deployment);
+        GetOpt(l, "api_version",     c.llm_speech.api_version);
+        GetOpt(l, "max_tokens",      c.llm_speech.max_tokens);
+        GetOpt(l, "include_context", c.llm_speech.include_context);
+    }
     if (j.contains("inject") && j["inject"].is_object()) {
         GetOpt(j["inject"], "mode", c.inject.mode);
     }
@@ -168,6 +185,10 @@ bool IsFirstRun(const AppConfig& cfg) {
     // Polish: openai-azure / openai both need a key.
     if (cfg.polish.provider.rfind("openai", 0) == 0) {
         if (IsEmptyOrPlaceholder(get(cfg.polish.provider_options, "key"))) return true;
+    }
+    // llm_speech mode: the audio LLM needs its own key before it can run.
+    if (cfg.input_mode == "llm_speech") {
+        if (IsEmptyOrPlaceholder(cfg.llm_speech.key)) return true;
     }
     return false;
 }

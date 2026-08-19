@@ -1,5 +1,8 @@
 {
   "_comment": "Template config — copy to config.json (gitignored) and fill in your keys.",
+  "_input_mode_choices": ["stt", "llm_speech"],
+  "input_mode": "stt",
+  "_input_mode_hint": "stt = streaming Azure/local ASR + separate LLM refine (default). llm_speech = send audio straight to an audio-capable LLM that returns polished text in one shot (no separate refine, not streaming).",
   "asr": {
     "_provider_choices": ["azure-rest", "azure-stream"],
     "provider": "azure-stream",
@@ -19,6 +22,15 @@
       "deployment": "gpt-4o-mini",
       "api_version": "2024-08-01-preview"
     }
+  },
+  "llm_speech": {
+    "_comment": "Only used when input_mode = llm_speech. Points at an audio-capable deployment.",
+    "provider": "openai-azure",
+    "endpoint": "https://YOUR-RESOURCE.openai.azure.com/",
+    "key": "YOUR_AZURE_OPENAI_KEY",
+    "deployment": "gpt-4o-audio-preview",
+    "api_version": "2024-08-01-preview",
+    "include_context": true
   },
   "inject": {
     "mode": "sendinput"

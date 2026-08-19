@@ -121,6 +121,35 @@ One-Key Input 想做到的是：
 
 或者直接在设置 UI 的「翻译模式」一节里改。
 
+## 输入模式：STT vs LLM Speech
+
+`config.json` 里的 `input_mode` 决定录音怎么变成文字，两种模式并存、可切换：
+
+| 模式 | 链路 | 流式 | 特点 |
+|---|---|---|---|
+| `stt`（默认） | ASR 转写 → 独立 LLM 润色 | ✅ 边说边出 | 现状不变，长段落更顺滑 |
+| `llm_speech` | 音频 + 上下文一次喂给 audio-in LLM，直接出润色后文本 | ❌ 说完整段一次出 | LLM 自带语义 + 上下文，错别字 / 专业词更准，转写与润色合并成一步 |
+
+`llm_speech` 把音频直接交给多模态 LLM（如 `gpt-4o-audio-preview`），**跳过**独立的润色步骤——转写和润色在同一次请求里完成，并带上和 STT 润色相同的上下文（词库、专业术语、焦点 App 上下文）。代价是不支持流式：录音结束到出字之间会显示「处理中」指示（托盘 / 浮标 loading 态）。
+
+默认仍是 `stt`，已有配置零回退。切到 `llm_speech`：
+
+```jsonc
+{
+  "input_mode": "llm_speech",
+  "llm_speech": {
+    "provider": "openai-azure",           // openai-azure | openai
+    "endpoint": "https://YOUR-RESOURCE.openai.azure.com/",
+    "key": "YOUR_AZURE_OPENAI_KEY",
+    "deployment": "gpt-4o-audio-preview", // 支持音频输入的部署
+    "api_version": "2024-08-01-preview",
+    "include_context": true                // 是否附带上下文（同 polish.use_context）
+  }
+}
+```
+
+> `llm_speech` 需要一个支持音频输入的模型部署。`include_context = false` 时只转写不带上下文。翻译模式（F8）在 `llm_speech` 下同样可用，会用同一段音频直接出目标语言文本。
+
 ## 支持的后端
 
 | 类型 | 提供商 | 状态 |
