@@ -178,6 +178,10 @@ bool IsFirstRun(const AppConfig& cfg) {
         if (!o.contains(k) || !o[k].is_string()) return {};
         return o[k].get<std::string>();
     };
+    // LLM Speech bypasses both ASR and the separate polish provider.
+    if (cfg.input_mode == "llm_speech") {
+        return IsEmptyOrPlaceholder(cfg.llm_speech.key);
+    }
     // ASR: any provider that talks to Azure needs a key.
     if (cfg.asr.provider.rfind("azure", 0) == 0) {
         if (IsEmptyOrPlaceholder(get(cfg.asr.provider_options, "key"))) return true;
@@ -185,10 +189,6 @@ bool IsFirstRun(const AppConfig& cfg) {
     // Polish: openai-azure / openai both need a key.
     if (cfg.polish.provider.rfind("openai", 0) == 0) {
         if (IsEmptyOrPlaceholder(get(cfg.polish.provider_options, "key"))) return true;
-    }
-    // llm_speech mode: the audio LLM needs its own key before it can run.
-    if (cfg.input_mode == "llm_speech") {
-        if (IsEmptyOrPlaceholder(cfg.llm_speech.key)) return true;
     }
     return false;
 }

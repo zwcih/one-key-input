@@ -377,21 +377,12 @@ TEST(Config, InputModeUnknownFallsBackToStt) {
 TEST(Config, IsFirstRunTrueWhenLlmSpeechKeyMissing) {
     AppConfig c;
     c.input_mode = "llm_speech";
-    // ASR + polish keys filled, but the audio LLM key is empty.
-    c.asr.provider = "azure-rest";
-    c.asr.provider_options["key"] = "valid-azure";
-    c.polish.provider = "openai-azure";
-    c.polish.provider_options["key"] = "valid-oai";
     EXPECT_TRUE(IsFirstRun(c));
 }
 
 TEST(Config, IsFirstRunFalseWhenLlmSpeechKeyFilled) {
     AppConfig c;
     c.input_mode = "llm_speech";
-    c.asr.provider = "azure-rest";
-    c.asr.provider_options["key"] = "valid-azure";
-    c.polish.provider = "openai-azure";
-    c.polish.provider_options["key"] = "valid-oai";
     c.llm_speech.key = "sk-audio";
     EXPECT_FALSE(IsFirstRun(c));
 }

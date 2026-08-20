@@ -159,6 +159,25 @@ describe("<App />", () => {
     expect(smart.checked).toBe(false);
   });
 
+  it("shows LLM Speech settings when that input mode is selected", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => screen.getByRole("button", { name: "中文" }));
+
+    const llmMode = document.querySelector<HTMLInputElement>(
+      'input[type="radio"][name="input-mode"][value="llm_speech"]',
+    );
+    expect(llmMode).not.toBeNull();
+    await user.click(llmMode!);
+
+    expect(document.getElementById("llm-speech-provider")).not.toBeNull();
+    expect(document.getElementById("llm-speech-endpoint")).not.toBeNull();
+    expect(document.getElementById("llm-speech-key")).not.toBeNull();
+    expect(document.getElementById("llm-speech-deployment")).not.toBeNull();
+    expect(document.getElementById("llm-speech-api-version")).not.toBeNull();
+    expect(document.getElementById("llm-speech-context")).not.toBeNull();
+  });
+
   // Regression test for the v0.1 → v0.2 upgrade white-screen bug:
   // an upgraded user's on-disk config.json has no `translate` section,
   // and the form previously crashed reading `cfg.translate.enabled`.

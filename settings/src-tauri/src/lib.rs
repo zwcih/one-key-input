@@ -221,9 +221,9 @@ async fn probe_azure_speech(key: &str, region: &str) -> TestResult {
 /// API because data-plane inference keys aren't authorized for it (they'd
 /// 401 even when the key actually works).
 async fn probe_azure_openai(
-    endpoint: &str, key: &str, deployment: &str, api_version: &str,
+    component: &str, endpoint: &str, key: &str, deployment: &str, api_version: &str,
 ) -> TestResult {
-    let comp = "Polish (Azure OpenAI)".to_string();
+    let comp = component.to_string();
     for (name, val) in [
         ("endpoint", endpoint), ("key", key),
         ("deployment", deployment), ("api_version", api_version),
@@ -275,8 +275,8 @@ async fn probe_azure_openai(
 
 /// Probe plain OpenAI: GET https://api.openai.com/v1/models with the
 /// bearer token. 200 = valid, 401 = bad key.
-async fn probe_openai(key: &str) -> TestResult {
-    let comp = "Polish (OpenAI)".to_string();
+async fn probe_openai(component: &str, key: &str) -> TestResult {
+    let comp = component.to_string();
     if key.is_empty() {
         return TestResult {
             component: comp, ok: false,
@@ -306,6 +306,25 @@ async fn probe_openai(key: &str) -> TestResult {
 #[tauri::command]
 async fn test_credentials(cfg: Value) -> Result<Vec<TestResult>, String> {
     let mut results = Vec::new();
+    let input_mode = cfg.get("input_mode")
+        .and_then(|v| v.as_str()).unwrap_or("stt");
+
+    if input_mode == "llm_speech" {
+        let llm = cfg.get("llm_speech").cloned().unwrap_or(Value::Null);
+        let s = |k: &str| llm.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        match s("provider").as_str() {
+            "openai-azure" => {
+                results.push(
+                    probe_azure_openai("LLM Speech (Azure OpenAI)",
+                                       &s("endpoint"), &s("key"),
+                                       &s("deployment"), &s("api_version")).await
+                );
+            }
+            "openai" => results.push(probe_openai("LLM Speech (OpenAI)", &s("key")).await),
+            _ => {}
+        }
+        return Ok(results);
+    }
 
     // ASR probe.
     let asr_provider = cfg.pointer("/asr/provider")
@@ -332,14 +351,14 @@ async fn test_credentials(cfg: Value) -> Result<Vec<TestResult>, String> {
             let opts = cfg.pointer("/polish/provider_options").cloned().unwrap_or(Value::Null);
             let s = |k: &str| opts.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
             results.push(
-                probe_azure_openai(&s("endpoint"), &s("key"),
+                probe_azure_openai("Polish (Azure OpenAI)", &s("endpoint"), &s("key"),
                                    &s("deployment"), &s("api_version")).await
             );
         }
         "openai" => {
             let key = cfg.pointer("/polish/provider_options/key")
                 .and_then(|v| v.as_str()).unwrap_or("");
-            results.push(probe_openai(key).await);
+            results.push(probe_openai("Polish (OpenAI)", key).await);
         }
         _ => {} // unknown provider — skip silently
     }
@@ -707,4 +726,3 @@ mod tests {
         assert_eq!(p, std::path::PathBuf::from(abs));
     }
 }
-

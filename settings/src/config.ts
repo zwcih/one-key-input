@@ -2,6 +2,7 @@
 // the JSON" — we preserve unknown keys during save by reading + merging.
 
 export interface AppConfig {
+  input_mode: "stt" | "llm_speech" | string;
   asr: {
     provider: string;
     language: string;
@@ -29,6 +30,15 @@ export interface AppConfig {
       api_version?: string;
       [k: string]: unknown;
     };
+  };
+  llm_speech: {
+    provider: "openai-azure" | "openai" | string;
+    endpoint: string;
+    key: string;
+    deployment: string;
+    api_version: string;
+    max_tokens?: number;
+    include_context: boolean;
   };
   inject: { mode: "sendinput" | "clipboard" | "auto" | string };
   hotkey: {
@@ -61,6 +71,7 @@ export interface AppConfig {
 
 export function defaultConfig(): AppConfig {
   return {
+    input_mode: "stt",
     asr: {
       provider: "azure-stream",
       language: "zh-CN",
@@ -78,6 +89,15 @@ export function defaultConfig(): AppConfig {
         deployment: "gpt-4o-mini",
         api_version: "2024-08-01-preview",
       },
+    },
+    llm_speech: {
+      provider: "openai-azure",
+      endpoint: "",
+      key: "",
+      deployment: "gpt-4o-audio-preview",
+      api_version: "2025-01-01-preview",
+      max_tokens: 2000,
+      include_context: true,
     },
     inject: { mode: "sendinput" },
     hotkey: {
@@ -107,6 +127,9 @@ export function defaultConfig(): AppConfig {
 export function isFirstRun(c: AppConfig): boolean {
   const azurePlaceholder = (s?: string) =>
     !s || s.startsWith("YOUR_");
+  if (c.input_mode === "llm_speech") {
+    return azurePlaceholder(c.llm_speech.key);
+  }
   if (c.asr.provider.startsWith("azure")) {
     if (azurePlaceholder(c.asr.provider_options.key as string | undefined))
       return true;
@@ -137,8 +160,10 @@ export function mergeWithDefaults(c: AppConfig): AppConfig {
   // structuredClone so callers can't observe shared references between
   // the input, the defaults, and the result.
   const out = structuredClone(c) as AppConfig;
+  if (out.input_mode === undefined) out.input_mode = d.input_mode;
   if (out.asr === undefined) out.asr = d.asr;
   if (out.polish === undefined) out.polish = d.polish;
+  if (out.llm_speech === undefined) out.llm_speech = d.llm_speech;
   if (out.inject === undefined) out.inject = d.inject;
   if (out.hotkey === undefined) {
     out.hotkey = d.hotkey;

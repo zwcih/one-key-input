@@ -10,10 +10,17 @@ export type Dict = {
 
   groupHotkey: string;
   groupHotkeyDesc: string;
+  groupInputMode: string;
+  groupInputModeDesc: string;
+  inputModeStt: string;
+  inputModeLlmSpeech: string;
+  inputModeSttHint: string;
+  inputModeLlmSpeechHint: string;
   groupAsr: string;
   groupAsrDesc: string;
   groupPolish: string;
   groupPolishDesc: string;
+  groupPolishDescLlmSpeech: string;
   groupInject: string;
   groupInjectDesc: string;
   groupSound: string;
@@ -66,6 +73,18 @@ export type Dict = {
   polishUseContext: string;
   polishUseContextDesc: string;
 
+  groupLlmSpeech: string;
+  groupLlmSpeechDesc: string;
+  llmSpeechProvider: string;
+  llmSpeechEndpoint: string;
+  llmSpeechEndpointHint: string;
+  llmSpeechKey: string;
+  llmSpeechDeployment: string;
+  llmSpeechDeploymentHint: string;
+  llmSpeechApiVersion: string;
+  llmSpeechIncludeContext: string;
+  llmSpeechIncludeContextDesc: string;
+
   injectMode: string;
   injectModeSendinput: string;
   injectModeClipboard: string;
@@ -106,10 +125,17 @@ export const zh: Dict = {
 
   groupHotkey: "快捷键",
   groupHotkeyDesc: "按住时录音，松开后转录。",
+  groupInputMode: "语音输入模式",
+  groupInputModeDesc: "选择录音转成最终文本的处理链路。",
+  inputModeStt: "STT（语音识别 + 独立润色）",
+  inputModeLlmSpeech: "LLM Speech（音频直接输入大模型）",
+  inputModeSttHint: "流式识别，录音先经过 Azure Speech 或本地 ASR，再由独立 LLM 润色。",
+  inputModeLlmSpeechHint: "整段录音结束后一次提交给支持音频输入的模型，直接返回润色后的文字。",
   groupAsr: "语音识别（ASR）",
   groupAsrDesc: "目前支持 Azure Speech。",
   groupPolish: "文本润色（Polish）",
   groupPolishDesc: "用 LLM 把识别结果整理或改写为可注入文本。",
+  groupPolishDescLlmSpeech: "选择音频模型直接输出文字时采用的润色风格。",
   groupInject: "文本注入",
   groupInjectDesc: "把最终文本送进焦点窗口。",
   groupSound: "声音提示",
@@ -167,6 +193,20 @@ export const zh: Dict = {
   polishUseContextDesc:
     "按下热键时，将当前前台窗口的标题、应用名、光标周围文字等附加到润色 prompt，让结果更贴合场景。关闭后完全不抓取（节省 ~80-150ms 与少量 tokens）。",
 
+  groupLlmSpeech: "LLM Speech",
+  groupLlmSpeechDesc:
+    "仅在 LLM Speech 模式下使用。模型必须支持音频输入；该链路不使用 ASR 与独立润色服务凭据。",
+  llmSpeechProvider: "服务提供方",
+  llmSpeechEndpoint: "Endpoint",
+  llmSpeechEndpointHint: "OpenAI 可留空以使用 https://api.openai.com；Azure OpenAI 必填。",
+  llmSpeechKey: "API Key",
+  llmSpeechDeployment: "Deployment / Model",
+  llmSpeechDeploymentHint: "填写支持音频输入的 Azure Deployment 或 OpenAI 模型名。",
+  llmSpeechApiVersion: "API Version",
+  llmSpeechIncludeContext: "附加上下文（推荐）",
+  llmSpeechIncludeContextDesc:
+    "把焦点窗口、光标附近文本及词汇提示随音频一并发送；关闭后只处理录音。",
+
   injectMode: "注入方式",
   injectModeSendinput: "SendInput",
   injectModeClipboard: "Clipboard",
@@ -210,10 +250,17 @@ export const en: Dict = {
 
   groupHotkey: "Hotkey",
   groupHotkeyDesc: "Hold to record, release to transcribe.",
+  groupInputMode: "Speech input mode",
+  groupInputModeDesc: "Choose how recorded audio becomes final text.",
+  inputModeStt: "STT (speech recognition + separate polish)",
+  inputModeLlmSpeech: "LLM Speech (audio directly to an LLM)",
+  inputModeSttHint: "Streaming recognition through Azure Speech or local ASR, followed by a separate polish LLM.",
+  inputModeLlmSpeechHint: "Sends the complete recording to an audio-capable model and returns polished text in one request.",
   groupAsr: "Speech Recognition",
   groupAsrDesc: "Currently supports Azure Speech.",
   groupPolish: "Polish",
   groupPolishDesc: "LLM that tidies / rewrites the raw transcript.",
+  groupPolishDescLlmSpeech: "Choose the polish style applied by the audio model to its final text.",
   groupInject: "Text Injection",
   groupInjectDesc: "How the final text reaches the focused window.",
   groupSound: "Sounds",
@@ -271,6 +318,20 @@ export const en: Dict = {
   polishUseContext: "Context-aware polish (recommended)",
   polishUseContextDesc:
     "On hotkey press, attach the focused window's title, app name, and text around the caret to the polish prompt — makes the result fit the situation. Disabling skips capture entirely (saves ~80-150ms and a few tokens).",
+
+  groupLlmSpeech: "LLM Speech",
+  groupLlmSpeechDesc:
+    "Used only in LLM Speech mode. The model must accept audio input; this path does not use ASR or separate polish service credentials.",
+  llmSpeechProvider: "Provider",
+  llmSpeechEndpoint: "Endpoint",
+  llmSpeechEndpointHint: "Leave empty for OpenAI to use https://api.openai.com. Required for Azure OpenAI.",
+  llmSpeechKey: "API Key",
+  llmSpeechDeployment: "Deployment / Model",
+  llmSpeechDeploymentHint: "An audio-capable Azure deployment or OpenAI model name.",
+  llmSpeechApiVersion: "API Version",
+  llmSpeechIncludeContext: "Include context (recommended)",
+  llmSpeechIncludeContextDesc:
+    "Send focused-window context, nearby text, and vocabulary hints with the audio. Disable to process only the recording.",
 
   injectMode: "Method",
   injectModeSendinput: "SendInput",
