@@ -1,8 +1,8 @@
 {
   "_comment": "Template config — copy to config.json (gitignored) and fill in your keys.",
   "_input_mode_choices": ["stt", "llm_speech"],
-  "input_mode": "stt",
-  "_input_mode_hint": "stt = streaming Azure/local ASR + separate LLM refine (default). llm_speech = Azure Speech Fast Transcription with enhancedMode (non-streaming).",
+  "input_mode": "llm_speech",
+  "_input_mode_hint": "llm_speech = Azure Speech Fast Transcription with enhancedMode (default, non-streaming). stt = streaming Azure/local ASR + separate LLM refine.",
   "asr": {
     "_provider_choices": ["azure-rest", "azure-stream"],
     "provider": "azure-stream",

@@ -127,12 +127,12 @@ One-Key Input 想做到的是：
 
 | 模式 | 链路 | 流式 | 特点 |
 |---|---|---|---|
-| `stt`（默认） | ASR 转写 → 独立 LLM 润色 | ✅ 边说边出 | 现状不变，长段落更顺滑 |
-| `llm_speech` | Azure Speech Fast Transcription `enhancedMode` | ❌ 说完整段一次出 | LLM 增强转写、prompt-tuning 与翻译 |
+| `stt` | ASR 转写 → 独立 LLM 润色 | ✅ 边说边出 | 长段落更顺滑，可使用本地 ASR |
+| `llm_speech`（新安装默认） | Azure Speech Fast Transcription `enhancedMode` | ❌ 说完整段一次出 | LLM 增强转写、prompt-tuning 与翻译 |
 
 `llm_speech` 使用 [Azure Speech LLM Speech API](https://learn.microsoft.com/azure/ai-services/speech-service/llm-speech) 的 Fast Transcription `enhancedMode`。它不是 Azure OpenAI audio chat completion，不需要部署 `gpt-4o-audio-preview`。录音、上下文与润色风格通过 multipart 音频和 prompt-tuning 一次提交；翻译模式使用原生 `task=translate`。
 
-默认仍是 `stt`，已有配置零回退。可在设置 UI 的「语音输入模式」中切换并填写凭据，也可直接编辑配置：
+新安装默认使用 `llm_speech`；已有配置如果没有 `input_mode` 字段仍按 `stt` 处理，避免升级后行为突变。可在设置 UI 的「语音输入模式」中切换并填写凭据，也可直接编辑配置：
 
 ```jsonc
 {

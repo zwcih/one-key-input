@@ -68,7 +68,7 @@ export interface AppConfig {
 
 export function defaultConfig(): AppConfig {
   return {
-    input_mode: "stt",
+    input_mode: "llm_speech",
     asr: {
       provider: "azure-stream",
       language: "zh-CN",
@@ -158,7 +158,9 @@ export function mergeWithDefaults(c: AppConfig): AppConfig {
   // structuredClone so callers can't observe shared references between
   // the input, the defaults, and the result.
   const out = structuredClone(c) as AppConfig;
-  if (out.input_mode === undefined) out.input_mode = d.input_mode;
+  // Configs created before input_mode existed must retain the legacy STT
+  // pipeline. Only genuinely new configs use defaultConfig()'s LLM Speech.
+  if (out.input_mode === undefined) out.input_mode = "stt";
   if (out.asr === undefined) out.asr = d.asr;
   if (out.polish === undefined) out.polish = d.polish;
   if (out.llm_speech === undefined) {

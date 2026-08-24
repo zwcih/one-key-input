@@ -9,7 +9,7 @@ describe("defaultConfig", () => {
     // better demo experience. Don't tighten this assertion to assume
     // cross-project parity.
     const c = defaultConfig();
-    expect(c.input_mode).toBe("stt");
+    expect(c.input_mode).toBe("llm_speech");
     expect(c.asr.provider).toBe("azure-stream");
     expect(c.asr.language).toBe("zh-CN");
     expect(c.asr.punctuation).toBe(true);
@@ -47,6 +47,7 @@ describe("defaultConfig", () => {
 describe("isFirstRun", () => {
   const filled = (): AppConfig => {
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.asr.provider_options.key = "real-azure-key";
     c.polish.provider_options.key = "real-openai-key";
     return c;
@@ -54,6 +55,7 @@ describe("isFirstRun", () => {
 
   it("is true when the Azure key is empty", () => {
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.polish.provider_options.key = "real-openai-key";
     // azure key still ""
     expect(isFirstRun(c)).toBe(true);
@@ -121,9 +123,10 @@ describe("translate config", () => {
   });
 
   it("does NOT affect isFirstRun (translate has no credentials of its own)", () => {
-    // translate borrows the polish provider; first-run is governed solely
-    // by whether the polish key is filled.
+    // In STT mode translate borrows the polish provider; it has no separate
+    // credentials and must not affect first-run detection.
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.asr.provider_options.key = "real-azure-key";
     c.polish.provider_options.key = "real-openai-key";
     // Even with translate disabled or smart_target on, first-run stays false.

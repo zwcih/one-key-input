@@ -118,7 +118,7 @@ export const zh: Dict = {
   appTitle: "One-Key Input 设置",
   intro: "修改下方的设置后点击「保存」。保存后程序会自动重启以应用新的配置。",
   firstRun:
-    "欢迎使用 One-Key Input！首次使用需要先填写下方的 Azure 语音服务和 Polish 模型的凭据，然后点击「保存」。保存成功后程序将自动启动。",
+    "欢迎使用 One-Key Input！新安装默认使用 Azure LLM Speech，请填写下方的 Speech Endpoint 和 Resource Key，然后点击「保存」。保存成功后程序将自动启动。",
 
   groupHotkey: "快捷键",
   groupHotkeyDesc: "按住时录音，松开后转录。",
@@ -240,7 +240,7 @@ export const en: Dict = {
   intro:
     "Edit settings below and click Save. The Core will auto-restart to pick up your changes.",
   firstRun:
-    "Welcome! First-time setup: fill in your Azure Speech credentials and your Polish LLM credentials below, then click Save. Core will launch automatically.",
+    "Welcome! New installs default to Azure LLM Speech. Enter the Speech Endpoint and Resource Key below, then click Save. Core will launch automatically.",
 
   groupHotkey: "Hotkey",
   groupHotkeyDesc: "Hold to record, release to transcribe.",
