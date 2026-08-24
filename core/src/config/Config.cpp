@@ -91,12 +91,9 @@ AppConfig Parse(const std::string& body) {
     }
     if (j.contains("llm_speech") && j["llm_speech"].is_object()) {
         const auto& l = j["llm_speech"];
-        GetOpt(l, "provider",        c.llm_speech.provider);
         GetOpt(l, "endpoint",        c.llm_speech.endpoint);
         GetOpt(l, "key",             c.llm_speech.key);
-        GetOpt(l, "deployment",      c.llm_speech.deployment);
         GetOpt(l, "api_version",     c.llm_speech.api_version);
-        GetOpt(l, "max_tokens",      c.llm_speech.max_tokens);
         GetOpt(l, "include_context", c.llm_speech.include_context);
     }
     if (j.contains("inject") && j["inject"].is_object()) {
@@ -180,7 +177,9 @@ bool IsFirstRun(const AppConfig& cfg) {
     };
     // LLM Speech bypasses both ASR and the separate polish provider.
     if (cfg.input_mode == "llm_speech") {
-        return IsEmptyOrPlaceholder(cfg.llm_speech.key);
+        return cfg.llm_speech.endpoint.empty() ||
+               cfg.llm_speech.endpoint.find("YOUR") != std::string::npos ||
+               IsEmptyOrPlaceholder(cfg.llm_speech.key);
     }
     // ASR: any provider that talks to Azure needs a key.
     if (cfg.asr.provider.rfind("azure", 0) == 0) {

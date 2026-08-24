@@ -17,9 +17,7 @@ describe("defaultConfig", () => {
     expect(c.polish.mode).toBe("tidy");
     expect(c.polish.max_tokens).toBe(2000);
     expect(c.polish.use_context).toBe(true);
-    expect(c.llm_speech.provider).toBe("openai-azure");
-    expect(c.llm_speech.deployment).toBe("gpt-4o-audio-preview");
-    expect(c.llm_speech.api_version).toBe("2025-01-01-preview");
+    expect(c.llm_speech.api_version).toBe("2025-10-15");
     expect(c.llm_speech.include_context).toBe(true);
     expect(c.inject.mode).toBe("sendinput");
     expect(c.hotkey.key).toBe("f9");
@@ -97,8 +95,18 @@ describe("isFirstRun", () => {
     c.asr.provider_options.key = "";
     c.polish.provider_options.key = "";
     expect(isFirstRun(c)).toBe(true);
+    c.llm_speech.endpoint = "https://speech.cognitiveservices.azure.com";
     c.llm_speech.key = "real-audio-key";
     expect(isFirstRun(c)).toBe(false);
+  });
+
+  it("recognizes the shipped LLM Speech endpoint placeholder", () => {
+    const c = defaultConfig();
+    c.input_mode = "llm_speech";
+    c.llm_speech.endpoint =
+      "https://YOUR-RESOURCE.cognitiveservices.azure.com/";
+    c.llm_speech.key = "real-key";
+    expect(isFirstRun(c)).toBe(true);
   });
 });
 

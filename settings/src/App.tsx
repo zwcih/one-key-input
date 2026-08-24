@@ -187,7 +187,17 @@ export default function App() {
                     name="input-mode"
                     value={mode}
                     checked={cfg.input_mode === mode}
-                    onChange={() => update((d) => (d.input_mode = mode))}
+                    onChange={() =>
+                      update((d) => {
+                        d.input_mode = mode;
+                        if (
+                          mode === "llm_speech" &&
+                          d.translate?.target_language === "ru"
+                        ) {
+                          d.translate.target_language = "en";
+                        }
+                      })
+                    }
                   />
                   {label}
                 </label>
@@ -487,19 +497,6 @@ export default function App() {
             <h2>{t.groupLlmSpeech}</h2>
             <p className="group-desc">{t.groupLlmSpeechDesc}</p>
             <div className="field">
-              <label htmlFor="llm-speech-provider">{t.llmSpeechProvider}</label>
-              <select
-                id="llm-speech-provider"
-                value={cfg.llm_speech.provider}
-                onChange={(e) =>
-                  update((d) => (d.llm_speech.provider = e.target.value))
-                }
-              >
-                <option value="openai-azure">Azure OpenAI</option>
-                <option value="openai">OpenAI</option>
-              </select>
-            </div>
-            <div className="field">
               <label htmlFor="llm-speech-endpoint">
                 {t.llmSpeechEndpoint}
                 <span className="hint">{t.llmSpeechEndpointHint}</span>
@@ -525,34 +522,18 @@ export default function App() {
               />
             </div>
             <div className="field">
-              <label htmlFor="llm-speech-deployment">
-                {t.llmSpeechDeployment}
-                <span className="hint">{t.llmSpeechDeploymentHint}</span>
+              <label htmlFor="llm-speech-api-version">
+                {t.llmSpeechApiVersion}
               </label>
               <input
-                id="llm-speech-deployment"
+                id="llm-speech-api-version"
                 type="text"
-                value={cfg.llm_speech.deployment}
+                value={cfg.llm_speech.api_version}
                 onChange={(e) =>
-                  update((d) => (d.llm_speech.deployment = e.target.value))
+                  update((d) => (d.llm_speech.api_version = e.target.value))
                 }
               />
             </div>
-            {cfg.llm_speech.provider === "openai-azure" && (
-              <div className="field">
-                <label htmlFor="llm-speech-api-version">
-                  {t.llmSpeechApiVersion}
-                </label>
-                <input
-                  id="llm-speech-api-version"
-                  type="text"
-                  value={cfg.llm_speech.api_version}
-                  onChange={(e) =>
-                    update((d) => (d.llm_speech.api_version = e.target.value))
-                  }
-                />
-              </div>
-            )}
             <div className="field">
               <label htmlFor="llm-speech-context">
                 {t.llmSpeechIncludeContext}
@@ -635,7 +616,9 @@ export default function App() {
               <option value="es">Español (es)</option>
               <option value="it">Italiano (it)</option>
               <option value="pt">Português (pt)</option>
-              <option value="ru">Русский (ru)</option>
+              {cfg.input_mode === "stt" && (
+                <option value="ru">Русский (ru)</option>
+              )}
             </select>
           </div>
           <div className="field">

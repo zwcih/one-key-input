@@ -32,12 +32,9 @@ export interface AppConfig {
     };
   };
   llm_speech: {
-    provider: "openai-azure" | "openai" | string;
     endpoint: string;
     key: string;
-    deployment: string;
     api_version: string;
-    max_tokens?: number;
     include_context: boolean;
   };
   inject: { mode: "sendinput" | "clipboard" | "auto" | string };
@@ -91,12 +88,9 @@ export function defaultConfig(): AppConfig {
       },
     },
     llm_speech: {
-      provider: "openai-azure",
       endpoint: "",
       key: "",
-      deployment: "gpt-4o-audio-preview",
-      api_version: "2025-01-01-preview",
-      max_tokens: 2000,
+      api_version: "2025-10-15",
       include_context: true,
     },
     inject: { mode: "sendinput" },
@@ -128,7 +122,11 @@ export function isFirstRun(c: AppConfig): boolean {
   const azurePlaceholder = (s?: string) =>
     !s || s.startsWith("YOUR_");
   if (c.input_mode === "llm_speech") {
-    return azurePlaceholder(c.llm_speech.key);
+    return (
+      azurePlaceholder(c.llm_speech.key) ||
+      !c.llm_speech.endpoint ||
+      c.llm_speech.endpoint.includes("YOUR")
+    );
   }
   if (c.asr.provider.startsWith("azure")) {
     if (azurePlaceholder(c.asr.provider_options.key as string | undefined))
@@ -163,7 +161,26 @@ export function mergeWithDefaults(c: AppConfig): AppConfig {
   if (out.input_mode === undefined) out.input_mode = d.input_mode;
   if (out.asr === undefined) out.asr = d.asr;
   if (out.polish === undefined) out.polish = d.polish;
-  if (out.llm_speech === undefined) out.llm_speech = d.llm_speech;
+  if (out.llm_speech === undefined) {
+    out.llm_speech = d.llm_speech;
+  } else {
+    if (out.llm_speech.endpoint === undefined) {
+      out.llm_speech.endpoint = d.llm_speech.endpoint;
+    }
+    if (out.llm_speech.key === undefined) {
+      out.llm_speech.key = d.llm_speech.key;
+    }
+    // The previous implementation used an Azure OpenAI preview API version.
+    if (
+      out.llm_speech.api_version === undefined ||
+      out.llm_speech.api_version === "2025-01-01-preview"
+    ) {
+      out.llm_speech.api_version = d.llm_speech.api_version;
+    }
+    if (out.llm_speech.include_context === undefined) {
+      out.llm_speech.include_context = d.llm_speech.include_context;
+    }
+  }
   if (out.inject === undefined) out.inject = d.inject;
   if (out.hotkey === undefined) {
     out.hotkey = d.hotkey;

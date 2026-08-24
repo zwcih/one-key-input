@@ -3,6 +3,8 @@
 #include "transcribe/LlmSpeechBackend.h"
 #include "config/Config.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -65,31 +67,46 @@ TEST(LlmSpeechWav, EmptyPcmStillHasHeader) {
     EXPECT_EQ(ReadU32LE(wav, 40), 0u);
 }
 
-TEST(LlmSpeechBase64, KnownVectors) {
-    auto enc = [](const std::string& s) {
-        return Base64Encode(reinterpret_cast<const uint8_t*>(s.data()), s.size());
-    };
-    // RFC 4648 test vectors.
-    EXPECT_EQ(enc(""), "");
-    EXPECT_EQ(enc("f"), "Zg==");
-    EXPECT_EQ(enc("fo"), "Zm8=");
-    EXPECT_EQ(enc("foo"), "Zm9v");
-    EXPECT_EQ(enc("foob"), "Zm9vYg==");
-    EXPECT_EQ(enc("fooba"), "Zm9vYmE=");
-    EXPECT_EQ(enc("foobar"), "Zm9vYmFy");
+TEST(LlmSpeechRequest, BuildsAzureSpeechUrl) {
+    LlmSpeechConfig cfg;
+    cfg.endpoint = "https://resource.cognitiveservices.azure.com/";
+    EXPECT_EQ(BuildLlmSpeechUrl(cfg),
+              "https://resource.cognitiveservices.azure.com/"
+              "speechtotext/transcriptions:transcribe?api-version=2025-10-15");
 }
 
-TEST(LlmSpeechBase64, EncodesHighBytes) {
-    std::vector<uint8_t> data = {0xFF, 0x00, 0xAB};
-    EXPECT_EQ(Base64Encode(data.data(), data.size()), "/wCr");
+TEST(LlmSpeechRequest, BuildsTranslateDefinition) {
+    onekey::polish::PolishContext ctx;
+    ctx.style = "translate";
+    ctx.target_language = "ja";
+    auto j = nlohmann::json::parse(BuildLlmSpeechDefinition(ctx));
+    EXPECT_TRUE(j["enhancedMode"]["enabled"]);
+    EXPECT_EQ(j["enhancedMode"]["task"], "translate");
+    EXPECT_EQ(j["enhancedMode"]["targetLanguage"], "ja");
+    EXPECT_TRUE(j["enhancedMode"]["prompt"].is_array());
+}
+
+TEST(LlmSpeechRequest, RejectsUnsupportedTranslateTarget) {
+    onekey::polish::PolishContext ctx;
+    ctx.style = "translate";
+    ctx.target_language = "ru";
+    EXPECT_THROW(BuildLlmSpeechDefinition(ctx), std::invalid_argument);
+}
+
+TEST(LlmSpeechResponse, CombinesPhrases) {
+    EXPECT_EQ(ParseLlmSpeechText(
+                  R"({"combinedPhrases":[{"text":"hello"},{"text":"world"}]})"),
+              "hello world");
+}
+
+TEST(LlmSpeechResponse, MissingCombinedPhrasesIsEmpty) {
+    EXPECT_TRUE(ParseLlmSpeechText(R"({"phrases":[]})").empty());
 }
 
 TEST(LlmSpeechBackend, ConstructsWithConfig) {
     LlmSpeechConfig cfg;
-    cfg.provider   = "openai-azure";
-    cfg.endpoint   = "https://r.openai.azure.com";
-    cfg.key        = "fake";
-    cfg.deployment = "gpt-4o-audio-preview";
+    cfg.endpoint = "https://r.cognitiveservices.azure.com";
+    cfg.key = "fake";
     // Construction must not throw or perform IO.
     EXPECT_NO_THROW({ LlmSpeechBackend backend(cfg); });
 }

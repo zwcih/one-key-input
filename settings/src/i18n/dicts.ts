@@ -75,12 +75,9 @@ export type Dict = {
 
   groupLlmSpeech: string;
   groupLlmSpeechDesc: string;
-  llmSpeechProvider: string;
   llmSpeechEndpoint: string;
   llmSpeechEndpointHint: string;
   llmSpeechKey: string;
-  llmSpeechDeployment: string;
-  llmSpeechDeploymentHint: string;
   llmSpeechApiVersion: string;
   llmSpeechIncludeContext: string;
   llmSpeechIncludeContextDesc: string;
@@ -128,9 +125,9 @@ export const zh: Dict = {
   groupInputMode: "语音输入模式",
   groupInputModeDesc: "选择录音转成最终文本的处理链路。",
   inputModeStt: "STT（语音识别 + 独立润色）",
-  inputModeLlmSpeech: "LLM Speech（音频直接输入大模型）",
+  inputModeLlmSpeech: "Azure LLM Speech（增强转写）",
   inputModeSttHint: "流式识别，录音先经过 Azure Speech 或本地 ASR，再由独立 LLM 润色。",
-  inputModeLlmSpeechHint: "整段录音结束后一次提交给支持音频输入的模型，直接返回润色后的文字。",
+  inputModeLlmSpeechHint: "整段录音结束后提交给 Azure Speech enhancedMode，使用 LLM 增强转写、翻译和上下文理解。",
   groupAsr: "语音识别（ASR）",
   groupAsrDesc: "目前支持 Azure Speech。",
   groupPolish: "文本润色（Polish）",
@@ -195,13 +192,10 @@ export const zh: Dict = {
 
   groupLlmSpeech: "LLM Speech",
   groupLlmSpeechDesc:
-    "仅在 LLM Speech 模式下使用。模型必须支持音频输入；该链路不使用 ASR 与独立润色服务凭据。",
-  llmSpeechProvider: "服务提供方",
-  llmSpeechEndpoint: "Endpoint",
-  llmSpeechEndpointHint: "OpenAI 可留空以使用 https://api.openai.com；Azure OpenAI 必填。",
-  llmSpeechKey: "API Key",
-  llmSpeechDeployment: "Deployment / Model",
-  llmSpeechDeploymentHint: "填写支持音频输入的 Azure Deployment 或 OpenAI 模型名。",
+    "使用 Azure Speech / Foundry 资源的 Fast Transcription enhancedMode。无需部署 Azure OpenAI 音频模型。",
+  llmSpeechEndpoint: "Speech Endpoint",
+  llmSpeechEndpointHint: "Foundry 中 Speech 或多服务资源的 Endpoint，例如 https://YOUR-RESOURCE.cognitiveservices.azure.com。",
+  llmSpeechKey: "Speech Resource Key",
   llmSpeechApiVersion: "API Version",
   llmSpeechIncludeContext: "附加上下文（推荐）",
   llmSpeechIncludeContextDesc:
@@ -253,9 +247,9 @@ export const en: Dict = {
   groupInputMode: "Speech input mode",
   groupInputModeDesc: "Choose how recorded audio becomes final text.",
   inputModeStt: "STT (speech recognition + separate polish)",
-  inputModeLlmSpeech: "LLM Speech (audio directly to an LLM)",
+  inputModeLlmSpeech: "Azure LLM Speech (enhanced transcription)",
   inputModeSttHint: "Streaming recognition through Azure Speech or local ASR, followed by a separate polish LLM.",
-  inputModeLlmSpeechHint: "Sends the complete recording to an audio-capable model and returns polished text in one request.",
+  inputModeLlmSpeechHint: "Submits the complete recording to Azure Speech enhancedMode for LLM-enhanced transcription, translation, and context.",
   groupAsr: "Speech Recognition",
   groupAsrDesc: "Currently supports Azure Speech.",
   groupPolish: "Polish",
@@ -321,13 +315,10 @@ export const en: Dict = {
 
   groupLlmSpeech: "LLM Speech",
   groupLlmSpeechDesc:
-    "Used only in LLM Speech mode. The model must accept audio input; this path does not use ASR or separate polish service credentials.",
-  llmSpeechProvider: "Provider",
-  llmSpeechEndpoint: "Endpoint",
-  llmSpeechEndpointHint: "Leave empty for OpenAI to use https://api.openai.com. Required for Azure OpenAI.",
-  llmSpeechKey: "API Key",
-  llmSpeechDeployment: "Deployment / Model",
-  llmSpeechDeploymentHint: "An audio-capable Azure deployment or OpenAI model name.",
+    "Uses Fast Transcription enhancedMode on an Azure Speech or Foundry resource. No Azure OpenAI audio-model deployment is required.",
+  llmSpeechEndpoint: "Speech Endpoint",
+  llmSpeechEndpointHint: "The Speech or multi-service resource endpoint from Foundry, such as https://YOUR-RESOURCE.cognitiveservices.azure.com.",
+  llmSpeechKey: "Speech Resource Key",
   llmSpeechApiVersion: "API Version",
   llmSpeechIncludeContext: "Include context (recommended)",
   llmSpeechIncludeContextDesc:

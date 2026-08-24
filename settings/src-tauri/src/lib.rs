@@ -283,6 +283,7 @@ async fn probe_openai(component: &str, key: &str) -> TestResult {
             message: "key is empty".into(),
         };
     }
+
     let res = http_client()
         .get("https://api.openai.com/v1/models")
         .bearer_auth(key)
@@ -303,6 +304,72 @@ async fn probe_openai(component: &str, key: &str) -> TestResult {
     }
 }
 
+fn validate_llm_speech(endpoint: &str, key: &str, api_version: &str) -> TestResult {
+    let comp = "Azure LLM Speech".to_string();
+    for (name, value) in [
+        ("endpoint", endpoint),
+        ("key", key),
+        ("api_version", api_version),
+    ] {
+        if value.is_empty() || value.contains("YOUR") {
+            return TestResult {
+                component: comp,
+                ok: false,
+                message: format!("{name} is empty or still a placeholder"),
+            };
+        }
+    }
+    if !endpoint.starts_with("https://") {
+        return TestResult {
+            component: comp,
+            ok: false,
+            message: "endpoint must start with https://".into(),
+        };
+    }
+    TestResult {
+        component: comp,
+        ok: true,
+        message: "configuration is complete".into(),
+    }
+}
+
+async fn probe_llm_speech(endpoint: &str, key: &str, api_version: &str) -> TestResult {
+    let validation = validate_llm_speech(endpoint, key, api_version);
+    if !validation.ok {
+        return validation;
+    }
+    let token_url = format!(
+        "{}/sts/v1.0/issuetoken",
+        endpoint.trim_end_matches('/')
+    );
+    match http_client()
+        .post(token_url)
+        .header("Ocp-Apim-Subscription-Key", key)
+        .header("Content-Length", "0")
+        .send()
+        .await
+    {
+        Ok(response) if response.status().is_success() => TestResult {
+            component: "Azure LLM Speech".into(),
+            ok: true,
+            message: "Speech resource key accepted".into(),
+        },
+        Ok(response) => TestResult {
+            component: "Azure LLM Speech".into(),
+            ok: false,
+            message: format!(
+                "HTTP {} — endpoint is not a valid Speech resource or the key was rejected",
+                response.status().as_u16()
+            ),
+        },
+        Err(error) => TestResult {
+            component: "Azure LLM Speech".into(),
+            ok: false,
+            message: format!("network error: {error}"),
+        },
+    }
+}
+
 #[tauri::command]
 async fn test_credentials(cfg: Value) -> Result<Vec<TestResult>, String> {
     let mut results = Vec::new();
@@ -312,17 +379,9 @@ async fn test_credentials(cfg: Value) -> Result<Vec<TestResult>, String> {
     if input_mode == "llm_speech" {
         let llm = cfg.get("llm_speech").cloned().unwrap_or(Value::Null);
         let s = |k: &str| llm.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-        match s("provider").as_str() {
-            "openai-azure" => {
-                results.push(
-                    probe_azure_openai("LLM Speech (Azure OpenAI)",
-                                       &s("endpoint"), &s("key"),
-                                       &s("deployment"), &s("api_version")).await
-                );
-            }
-            "openai" => results.push(probe_openai("LLM Speech (OpenAI)", &s("key")).await),
-            _ => {}
-        }
+        results.push(probe_llm_speech(
+            &s("endpoint"), &s("key"), &s("api_version")
+        ).await);
         return Ok(results);
     }
 
@@ -619,6 +678,20 @@ mod tests {
         assert_eq!(s["component"], json!("Azure Speech"));
         assert_eq!(s["ok"], json!(false));
         assert!(s["message"].as_str().unwrap().contains("401"));
+    }
+
+    #[test]
+    fn llm_speech_validation_requires_https_endpoint_and_real_values() {
+        assert!(!validate_llm_speech("", "key", "2025-10-15").ok);
+        assert!(!validate_llm_speech(
+            "http://speech.example", "key", "2025-10-15"
+        ).ok);
+        assert!(!validate_llm_speech(
+            "https://speech.example", "YOUR_AZURE_SPEECH_KEY", "2025-10-15"
+        ).ok);
+        assert!(validate_llm_speech(
+            "https://speech.example", "real-key", "2025-10-15"
+        ).ok);
     }
 
     // --- expand_env() ---

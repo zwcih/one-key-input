@@ -17,16 +17,16 @@ namespace onekey::transcribe {
 std::vector<uint8_t> EncodeWavPcm16Mono(const int16_t* pcm, size_t samples,
                                         int sample_rate = 16000);
 
-// Standard base64 (RFC 4648, '+' '/' alphabet, '=' padding). Used to embed the
-// WAV bytes as an `input_audio` payload in the chat request.
-std::string Base64Encode(const uint8_t* data, size_t n);
+std::string BuildLlmSpeechUrl(const config::LlmSpeechConfig& cfg);
+std::string BuildLlmSpeechDefinition(const polish::PolishContext& ctx);
+std::string ParseLlmSpeechText(const std::string& response_body);
+bool IsLlmSpeechTargetLanguageSupported(std::string_view language);
 
 // ---- Backend --------------------------------------------------------------
 
-// Audio-in LLM transcription backend. Consumes the whole recorded utterance
-// plus the same refine context the STT path feeds its polisher, and returns
-// already-polished text from a single audio-capable chat completion. There is
-// NO separate refine step — transcription and polish are one request.
+// Azure Speech LLM Speech backend. Submits the complete recorded utterance to
+// fast transcription with enhancedMode enabled. Focus/vocabulary context is
+// supplied through prompt tuning; translation uses enhancedMode.task.
 //
 // Non-streaming: the model returns the whole utterance at once (audio input
 // isn't streamable on the model side), so on_token fires once with is_final.
@@ -45,7 +45,6 @@ public:
 
 private:
     config::LlmSpeechConfig cfg_;
-    bool                    azure_flavor_ = false;
 };
 
 }  // namespace onekey::transcribe

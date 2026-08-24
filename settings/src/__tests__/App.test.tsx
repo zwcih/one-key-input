@@ -170,10 +170,8 @@ describe("<App />", () => {
     expect(llmMode).not.toBeNull();
     await user.click(llmMode!);
 
-    expect(document.getElementById("llm-speech-provider")).not.toBeNull();
     expect(document.getElementById("llm-speech-endpoint")).not.toBeNull();
     expect(document.getElementById("llm-speech-key")).not.toBeNull();
-    expect(document.getElementById("llm-speech-deployment")).not.toBeNull();
     expect(document.getElementById("llm-speech-api-version")).not.toBeNull();
     expect(document.getElementById("llm-speech-context")).not.toBeNull();
   });

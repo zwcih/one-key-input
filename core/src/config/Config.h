@@ -28,19 +28,16 @@ struct InjectConfig {
     std::string mode = "sendinput"; // sendinput | clipboard | auto
 };
 
-// LLM-speech input mode. Instead of ASR → refine, the recorded audio is sent
-// straight to an audio-capable multimodal LLM together with the same refine
-// context, which returns already-polished text in one shot. Non-streaming.
+// Azure Speech LLM Speech enhanced transcription. Instead of streaming ASR
+// followed by a separate refine request, the complete recording is submitted
+// to the Speech fast-transcription REST API with enhancedMode enabled.
 // Only consulted when AppConfig.input_mode == "llm_speech".
 struct LlmSpeechConfig {
-    std::string provider    = "openai-azure"; // openai-azure | openai
     std::string endpoint;
     std::string key;
-    std::string deployment  = "gpt-4o-audio-preview"; // audio-capable model
-    std::string api_version = "2025-01-01-preview";   // must support audio input
-    int         max_tokens  = 2000;
+    std::string api_version = "2025-10-15";
     // Whether to attach the refine context block (vocab / focus context) to
-    // the request. Mirrors polish.use_context but scoped to this mode.
+    // enhancedMode.prompt. Mirrors polish.use_context but scoped to this mode.
     bool        include_context = true;
 };
 

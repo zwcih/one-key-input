@@ -336,9 +336,7 @@ TEST(Config, InputModeDefaultsToStt) {
     AppConfig c = Load(p);
     EXPECT_EQ(c.input_mode, "stt");
     // llm_speech block carries its documented defaults.
-    EXPECT_EQ(c.llm_speech.provider, "openai-azure");
-    EXPECT_EQ(c.llm_speech.deployment, "gpt-4o-audio-preview");
-    EXPECT_EQ(c.llm_speech.api_version, "2025-01-01-preview");
+    EXPECT_EQ(c.llm_speech.api_version, "2025-10-15");
     EXPECT_TRUE(c.llm_speech.include_context);
 }
 
@@ -346,24 +344,18 @@ TEST(Config, InputModeLlmSpeechWithBlock) {
     json j = {
         {"input_mode", "llm_speech"},
         {"llm_speech", {
-            {"provider", "openai"},
-            {"endpoint", "https://api.openai.com"},
-            {"key", "sk-audio"},
-            {"deployment", "gpt-4o-audio-preview"},
-            {"api_version", "2025-01-01-preview"},
-            {"max_tokens", 512},
+            {"endpoint", "https://speech.cognitiveservices.azure.com"},
+            {"key", "speech-key"},
+            {"api_version", "2025-10-15"},
             {"include_context", false},
         }},
     };
     auto p = WriteTempConfig(j.dump(), "input-llm");
     AppConfig c = Load(p);
     EXPECT_EQ(c.input_mode, "llm_speech");
-    EXPECT_EQ(c.llm_speech.provider, "openai");
-    EXPECT_EQ(c.llm_speech.endpoint, "https://api.openai.com");
-    EXPECT_EQ(c.llm_speech.key, "sk-audio");
-    EXPECT_EQ(c.llm_speech.deployment, "gpt-4o-audio-preview");
-    EXPECT_EQ(c.llm_speech.api_version, "2025-01-01-preview");
-    EXPECT_EQ(c.llm_speech.max_tokens, 512);
+    EXPECT_EQ(c.llm_speech.endpoint, "https://speech.cognitiveservices.azure.com");
+    EXPECT_EQ(c.llm_speech.key, "speech-key");
+    EXPECT_EQ(c.llm_speech.api_version, "2025-10-15");
     EXPECT_FALSE(c.llm_speech.include_context);
 }
 
@@ -380,9 +372,19 @@ TEST(Config, IsFirstRunTrueWhenLlmSpeechKeyMissing) {
     EXPECT_TRUE(IsFirstRun(c));
 }
 
+TEST(Config, IsFirstRunTrueWhenLlmSpeechEndpointIsPlaceholder) {
+    AppConfig c;
+    c.input_mode = "llm_speech";
+    c.llm_speech.endpoint =
+        "https://YOUR-RESOURCE.cognitiveservices.azure.com/";
+    c.llm_speech.key = "real-key";
+    EXPECT_TRUE(IsFirstRun(c));
+}
+
 TEST(Config, IsFirstRunFalseWhenLlmSpeechKeyFilled) {
     AppConfig c;
     c.input_mode = "llm_speech";
+    c.llm_speech.endpoint = "https://speech.cognitiveservices.azure.com";
     c.llm_speech.key = "sk-audio";
     EXPECT_FALSE(IsFirstRun(c));
 }

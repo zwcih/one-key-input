@@ -128,9 +128,9 @@ One-Key Input 想做到的是：
 | 模式 | 链路 | 流式 | 特点 |
 |---|---|---|---|
 | `stt`（默认） | ASR 转写 → 独立 LLM 润色 | ✅ 边说边出 | 现状不变，长段落更顺滑 |
-| `llm_speech` | 音频 + 上下文一次喂给 audio-in LLM，直接出润色后文本 | ❌ 说完整段一次出 | LLM 自带语义 + 上下文，错别字 / 专业词更准，转写与润色合并成一步 |
+| `llm_speech` | Azure Speech Fast Transcription `enhancedMode` | ❌ 说完整段一次出 | LLM 增强转写、prompt-tuning 与翻译 |
 
-`llm_speech` 把音频直接交给多模态 LLM（如 `gpt-4o-audio-preview`），**跳过**独立的润色步骤——转写和润色在同一次请求里完成，并带上和 STT 润色相同的上下文（词库、专业术语、焦点 App 上下文）。代价是不支持流式：录音结束到出字之间会显示「处理中」指示（托盘 / 浮标 loading 态）。
+`llm_speech` 使用 [Azure Speech LLM Speech API](https://learn.microsoft.com/azure/ai-services/speech-service/llm-speech) 的 Fast Transcription `enhancedMode`。它不是 Azure OpenAI audio chat completion，不需要部署 `gpt-4o-audio-preview`。录音、上下文与润色风格通过 multipart 音频和 prompt-tuning 一次提交；翻译模式使用原生 `task=translate`。
 
 默认仍是 `stt`，已有配置零回退。可在设置 UI 的「语音输入模式」中切换并填写凭据，也可直接编辑配置：
 
@@ -138,17 +138,15 @@ One-Key Input 想做到的是：
 {
   "input_mode": "llm_speech",
   "llm_speech": {
-    "provider": "openai-azure",           // openai-azure | openai
-    "endpoint": "https://YOUR-RESOURCE.openai.azure.com/",
-    "key": "YOUR_AZURE_OPENAI_KEY",
-    "deployment": "gpt-4o-audio-preview", // 支持音频输入的部署
-    "api_version": "2024-08-01-preview",
+    "endpoint": "https://YOUR-RESOURCE.cognitiveservices.azure.com/",
+    "key": "YOUR_AZURE_SPEECH_KEY",
+    "api_version": "2025-10-15",
     "include_context": true                // 是否附带上下文（同 polish.use_context）
   }
 }
 ```
 
-> `llm_speech` 需要一个支持音频输入的模型部署。`include_context = false` 时只转写不带上下文。翻译模式（F8）在 `llm_speech` 下同样可用，会用同一段音频直接出目标语言文本。
+> 资源必须位于 Azure LLM Speech 支持的区域。`include_context = false` 时不发送焦点窗口与词汇上下文。翻译模式（F8）会使用同一 API 的原生翻译任务。
 
 ## 支持的后端
 
@@ -156,6 +154,7 @@ One-Key Input 想做到的是：
 |---|---|---|
 | ASR (流式) | Azure Speech | ✅ 默认 |
 | ASR (REST) | Azure Speech | ✅ |
+| 增强转写 / 翻译 | Azure Speech LLM Speech | ✅ |
 | ASR (本地) | sherpa-onnx Paraformer | ✅ 离线可用 |
 | ASR (本地) | Whisper.cpp | 🚧 接口已留 |
 | 润色 | Azure OpenAI | ✅ 默认 |
