@@ -28,6 +28,19 @@ struct InjectConfig {
     std::string mode = "sendinput"; // sendinput | clipboard | auto
 };
 
+// Azure Speech LLM Speech enhanced transcription. Instead of streaming ASR
+// followed by a separate refine request, the complete recording is submitted
+// to the Speech fast-transcription REST API with enhancedMode enabled.
+// Only consulted when AppConfig.input_mode == "llm_speech".
+struct LlmSpeechConfig {
+    std::string endpoint;
+    std::string key;
+    std::string api_version = "2025-10-15";
+    // Whether to attach the refine context block (vocab / focus context) to
+    // enhancedMode.prompt. Mirrors polish.use_context but scoped to this mode.
+    bool        include_context = true;
+};
+
 struct HotkeyConfig {
     std::string key         = "f9";
     int         min_hold_ms = 250;
@@ -70,8 +83,18 @@ struct TranslateConfig {
 };
 
 struct AppConfig {
+    // Selects how a dictation is turned into text:
+    //   "stt"        — Azure Speech (or local) streaming ASR followed by an
+    //                  independent LLM refine step. Streaming, default.
+    //   "llm_speech" — audio sent straight to an audio-capable LLM which
+    //                  returns already-polished text in one request. No
+    //                  separate refine step. Not streaming.
+    // Defaults to "stt" so pre-existing configs keep their current behavior.
+    std::string     input_mode = "stt";
+
     AsrConfig       asr;
     PolishConfig    polish;
+    LlmSpeechConfig llm_speech;
     InjectConfig    inject;
     HotkeyConfig    hotkey;
     SoundConfig     sound;

@@ -11,6 +11,7 @@ set(ONEKEY_CORE_TEST_SOURCES
     asr/SherpaAsrEngineTest.cpp
     polish/PolisherFactoryTest.cpp
     polish/TranslationPromptTest.cpp
+    transcribe/LlmSpeechBackendTest.cpp
     inject/InjectorStrategyTest.cpp
     hotkey/HotkeyManagerTest.cpp
 )

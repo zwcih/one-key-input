@@ -121,12 +121,40 @@ One-Key Input 想做到的是：
 
 或者直接在设置 UI 的「翻译模式」一节里改。
 
+## 输入模式：STT vs LLM Speech
+
+`config.json` 里的 `input_mode` 决定录音怎么变成文字，两种模式并存、可切换：
+
+| 模式 | 链路 | 流式 | 特点 |
+|---|---|---|---|
+| `stt` | ASR 转写 → 独立 LLM 润色 | ✅ 边说边出 | 长段落更顺滑，可使用本地 ASR |
+| `llm_speech`（新安装默认） | Azure Speech Fast Transcription `enhancedMode` | ❌ 说完整段一次出 | LLM 增强转写、prompt-tuning 与翻译 |
+
+`llm_speech` 使用 [Azure Speech LLM Speech API](https://learn.microsoft.com/azure/ai-services/speech-service/llm-speech) 的 Fast Transcription `enhancedMode`。它不是 Azure OpenAI audio chat completion，不需要部署 `gpt-4o-audio-preview`。录音、上下文与润色风格通过 multipart 音频和 prompt-tuning 一次提交；翻译模式使用原生 `task=translate`。
+
+新安装默认使用 `llm_speech`；已有配置如果没有 `input_mode` 字段仍按 `stt` 处理，避免升级后行为突变。可在设置 UI 的「语音输入模式」中切换并填写凭据，也可直接编辑配置：
+
+```jsonc
+{
+  "input_mode": "llm_speech",
+  "llm_speech": {
+    "endpoint": "https://YOUR-RESOURCE.cognitiveservices.azure.com/",
+    "key": "YOUR_AZURE_SPEECH_KEY",
+    "api_version": "2025-10-15",
+    "include_context": true                // 是否附带上下文（同 polish.use_context）
+  }
+}
+```
+
+> 资源必须位于 Azure LLM Speech 支持的区域。`include_context = false` 时不发送焦点窗口与词汇上下文。翻译模式（F8）会使用同一 API 的原生翻译任务。
+
 ## 支持的后端
 
 | 类型 | 提供商 | 状态 |
 |---|---|---|
 | ASR (流式) | Azure Speech | ✅ 默认 |
 | ASR (REST) | Azure Speech | ✅ |
+| 增强转写 / 翻译 | Azure Speech LLM Speech | ✅ |
 | ASR (本地) | sherpa-onnx Paraformer | ✅ 离线可用 |
 | ASR (本地) | Whisper.cpp | 🚧 接口已留 |
 | 润色 | Azure OpenAI | ✅ 默认 |

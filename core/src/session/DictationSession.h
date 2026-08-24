@@ -2,6 +2,7 @@
 #include "../asr/IAsrEngine.h"
 #include "../polish/IPolisher.h"
 #include "../inject/InjectorStrategy.h"
+#include "../transcribe/LlmSpeechBackend.h"
 #include "../config/Config.h"
 #include "../focus/FocusContext.h"
 #include "EventBus.h"
@@ -15,6 +16,7 @@
 #include <string>
 #include <thread>
 #include <chrono>
+#include <vector>
 
 namespace onekey::audio { class WasapiCapture; }
 
@@ -68,6 +70,11 @@ public:
 
 private:
     void DoRecognizeAndPolish();
+    void DoLlmSpeechTranscribe();
+    // Shared context build for both paths (STT refine + llm_speech). Consumes
+    // focus_future_ and returns the PolishContext used downstream.
+    polish::PolishContext BuildContext();
+    bool UseLlmSpeech() const { return llm_speech_ != nullptr; }
     void SetPhase(Phase p, std::wstring detail = {});
     void StartWatchdog();
     void StopWatchdog();
@@ -79,6 +86,10 @@ private:
     audio::WasapiCapture*      capture_;
     EventBus*                  bus_;
 
+    // Non-null only when input_mode == "llm_speech". Constructed from cfg at
+    // session build time so the STT path pays nothing for it.
+    std::unique_ptr<transcribe::LlmSpeechBackend> llm_speech_;
+
     HotkeyBehaviorMachine      behavior_machine_;
     std::mutex                 machine_mu_;  // serializes hotkey dispatch
 
@@ -86,6 +97,13 @@ private:
     std::mutex                  mu_;
     std::wstring                final_text_;
     std::wstring                inject_buf_;
+
+    // Raw 16k mono int16 PCM of the current utterance. Only accumulated in
+    // llm_speech mode (the whole clip is sent to the audio LLM after Stop);
+    // stays empty in STT mode. Guarded by audio_mu_ since the capture thread
+    // appends while the hotkey thread may clear it.
+    std::vector<int16_t>        audio_buf_;
+    std::mutex                  audio_mu_;
 
     std::chrono::steady_clock::time_point t_press_;
     std::chrono::steady_clock::time_point t_release_;

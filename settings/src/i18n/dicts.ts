@@ -10,10 +10,17 @@ export type Dict = {
 
   groupHotkey: string;
   groupHotkeyDesc: string;
+  groupInputMode: string;
+  groupInputModeDesc: string;
+  inputModeStt: string;
+  inputModeLlmSpeech: string;
+  inputModeSttHint: string;
+  inputModeLlmSpeechHint: string;
   groupAsr: string;
   groupAsrDesc: string;
   groupPolish: string;
   groupPolishDesc: string;
+  groupPolishDescLlmSpeech: string;
   groupInject: string;
   groupInjectDesc: string;
   groupSound: string;
@@ -66,6 +73,15 @@ export type Dict = {
   polishUseContext: string;
   polishUseContextDesc: string;
 
+  groupLlmSpeech: string;
+  groupLlmSpeechDesc: string;
+  llmSpeechEndpoint: string;
+  llmSpeechEndpointHint: string;
+  llmSpeechKey: string;
+  llmSpeechApiVersion: string;
+  llmSpeechIncludeContext: string;
+  llmSpeechIncludeContextDesc: string;
+
   injectMode: string;
   injectModeSendinput: string;
   injectModeClipboard: string;
@@ -102,14 +118,21 @@ export const zh: Dict = {
   appTitle: "One-Key Input 设置",
   intro: "修改下方的设置后点击「保存」。保存后程序会自动重启以应用新的配置。",
   firstRun:
-    "欢迎使用 One-Key Input！首次使用需要先填写下方的 Azure 语音服务和 Polish 模型的凭据，然后点击「保存」。保存成功后程序将自动启动。",
+    "欢迎使用 One-Key Input！新安装默认使用 Azure LLM Speech，请填写下方的 Speech Endpoint 和 Resource Key，然后点击「保存」。保存成功后程序将自动启动。",
 
   groupHotkey: "快捷键",
   groupHotkeyDesc: "按住时录音，松开后转录。",
+  groupInputMode: "语音输入模式",
+  groupInputModeDesc: "选择录音转成最终文本的处理链路。",
+  inputModeStt: "STT（语音识别 + 独立润色）",
+  inputModeLlmSpeech: "Azure LLM Speech（增强转写）",
+  inputModeSttHint: "流式识别，录音先经过 Azure Speech 或本地 ASR，再由独立 LLM 润色。",
+  inputModeLlmSpeechHint: "整段录音结束后提交给 Azure Speech enhancedMode，使用 LLM 增强转写、翻译和上下文理解。",
   groupAsr: "语音识别（ASR）",
   groupAsrDesc: "目前支持 Azure Speech。",
   groupPolish: "文本润色（Polish）",
   groupPolishDesc: "用 LLM 把识别结果整理或改写为可注入文本。",
+  groupPolishDescLlmSpeech: "选择音频模型直接输出文字时采用的润色风格。",
   groupInject: "文本注入",
   groupInjectDesc: "把最终文本送进焦点窗口。",
   groupSound: "声音提示",
@@ -167,6 +190,17 @@ export const zh: Dict = {
   polishUseContextDesc:
     "按下热键时，将当前前台窗口的标题、应用名、光标周围文字等附加到润色 prompt，让结果更贴合场景。关闭后完全不抓取（节省 ~80-150ms 与少量 tokens）。",
 
+  groupLlmSpeech: "LLM Speech",
+  groupLlmSpeechDesc:
+    "使用 Azure Speech / Foundry 资源的 Fast Transcription enhancedMode。无需部署 Azure OpenAI 音频模型。",
+  llmSpeechEndpoint: "Speech Endpoint",
+  llmSpeechEndpointHint: "Foundry 中 Speech 或多服务资源的 Endpoint，例如 https://YOUR-RESOURCE.cognitiveservices.azure.com。",
+  llmSpeechKey: "Speech Resource Key",
+  llmSpeechApiVersion: "API Version",
+  llmSpeechIncludeContext: "附加上下文（推荐）",
+  llmSpeechIncludeContextDesc:
+    "把焦点窗口、光标附近文本及词汇提示随音频一并发送；关闭后只处理录音。",
+
   injectMode: "注入方式",
   injectModeSendinput: "SendInput",
   injectModeClipboard: "Clipboard",
@@ -206,14 +240,21 @@ export const en: Dict = {
   intro:
     "Edit settings below and click Save. The Core will auto-restart to pick up your changes.",
   firstRun:
-    "Welcome! First-time setup: fill in your Azure Speech credentials and your Polish LLM credentials below, then click Save. Core will launch automatically.",
+    "Welcome! New installs default to Azure LLM Speech. Enter the Speech Endpoint and Resource Key below, then click Save. Core will launch automatically.",
 
   groupHotkey: "Hotkey",
   groupHotkeyDesc: "Hold to record, release to transcribe.",
+  groupInputMode: "Speech input mode",
+  groupInputModeDesc: "Choose how recorded audio becomes final text.",
+  inputModeStt: "STT (speech recognition + separate polish)",
+  inputModeLlmSpeech: "Azure LLM Speech (enhanced transcription)",
+  inputModeSttHint: "Streaming recognition through Azure Speech or local ASR, followed by a separate polish LLM.",
+  inputModeLlmSpeechHint: "Submits the complete recording to Azure Speech enhancedMode for LLM-enhanced transcription, translation, and context.",
   groupAsr: "Speech Recognition",
   groupAsrDesc: "Currently supports Azure Speech.",
   groupPolish: "Polish",
   groupPolishDesc: "LLM that tidies / rewrites the raw transcript.",
+  groupPolishDescLlmSpeech: "Choose the polish style applied by the audio model to its final text.",
   groupInject: "Text Injection",
   groupInjectDesc: "How the final text reaches the focused window.",
   groupSound: "Sounds",
@@ -271,6 +312,17 @@ export const en: Dict = {
   polishUseContext: "Context-aware polish (recommended)",
   polishUseContextDesc:
     "On hotkey press, attach the focused window's title, app name, and text around the caret to the polish prompt — makes the result fit the situation. Disabling skips capture entirely (saves ~80-150ms and a few tokens).",
+
+  groupLlmSpeech: "LLM Speech",
+  groupLlmSpeechDesc:
+    "Uses Fast Transcription enhancedMode on an Azure Speech or Foundry resource. No Azure OpenAI audio-model deployment is required.",
+  llmSpeechEndpoint: "Speech Endpoint",
+  llmSpeechEndpointHint: "The Speech or multi-service resource endpoint from Foundry, such as https://YOUR-RESOURCE.cognitiveservices.azure.com.",
+  llmSpeechKey: "Speech Resource Key",
+  llmSpeechApiVersion: "API Version",
+  llmSpeechIncludeContext: "Include context (recommended)",
+  llmSpeechIncludeContextDesc:
+    "Send focused-window context, nearby text, and vocabulary hints with the audio. Disable to process only the recording.",
 
   injectMode: "Method",
   injectModeSendinput: "SendInput",

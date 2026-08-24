@@ -9,6 +9,7 @@ describe("defaultConfig", () => {
     // better demo experience. Don't tighten this assertion to assume
     // cross-project parity.
     const c = defaultConfig();
+    expect(c.input_mode).toBe("llm_speech");
     expect(c.asr.provider).toBe("azure-stream");
     expect(c.asr.language).toBe("zh-CN");
     expect(c.asr.punctuation).toBe(true);
@@ -16,6 +17,8 @@ describe("defaultConfig", () => {
     expect(c.polish.mode).toBe("tidy");
     expect(c.polish.max_tokens).toBe(2000);
     expect(c.polish.use_context).toBe(true);
+    expect(c.llm_speech.api_version).toBe("2025-10-15");
+    expect(c.llm_speech.include_context).toBe(true);
     expect(c.inject.mode).toBe("sendinput");
     expect(c.hotkey.key).toBe("f9");
     expect(c.hotkey.min_hold_ms).toBe(250);
@@ -44,6 +47,7 @@ describe("defaultConfig", () => {
 describe("isFirstRun", () => {
   const filled = (): AppConfig => {
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.asr.provider_options.key = "real-azure-key";
     c.polish.provider_options.key = "real-openai-key";
     return c;
@@ -51,6 +55,7 @@ describe("isFirstRun", () => {
 
   it("is true when the Azure key is empty", () => {
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.polish.provider_options.key = "real-openai-key";
     // azure key still ""
     expect(isFirstRun(c)).toBe(true);
@@ -85,6 +90,26 @@ describe("isFirstRun", () => {
     c.polish.provider_options.key = "";
     expect(isFirstRun(c)).toBe(false);
   });
+
+  it("only requires the audio LLM key in llm_speech mode", () => {
+    const c = defaultConfig();
+    c.input_mode = "llm_speech";
+    c.asr.provider_options.key = "";
+    c.polish.provider_options.key = "";
+    expect(isFirstRun(c)).toBe(true);
+    c.llm_speech.endpoint = "https://speech.cognitiveservices.azure.com";
+    c.llm_speech.key = "real-audio-key";
+    expect(isFirstRun(c)).toBe(false);
+  });
+
+  it("recognizes the shipped LLM Speech endpoint placeholder", () => {
+    const c = defaultConfig();
+    c.input_mode = "llm_speech";
+    c.llm_speech.endpoint =
+      "https://YOUR-RESOURCE.cognitiveservices.azure.com/";
+    c.llm_speech.key = "real-key";
+    expect(isFirstRun(c)).toBe(true);
+  });
 });
 
 describe("translate config", () => {
@@ -98,9 +123,10 @@ describe("translate config", () => {
   });
 
   it("does NOT affect isFirstRun (translate has no credentials of its own)", () => {
-    // translate borrows the polish provider; first-run is governed solely
-    // by whether the polish key is filled.
+    // In STT mode translate borrows the polish provider; it has no separate
+    // credentials and must not affect first-run detection.
     const c = defaultConfig();
+    c.input_mode = "stt";
     c.asr.provider_options.key = "real-azure-key";
     c.polish.provider_options.key = "real-openai-key";
     // Even with translate disabled or smart_target on, first-run stays false.
@@ -122,7 +148,7 @@ describe("mergeWithDefaults", () => {
   it("backfills the translate section for v0.1-shape configs", () => {
     // Simulate what `load_config` returns for an upgraded user: a
     // complete v0.1 config with no `translate` key at all.
-    const v01: AppConfig = {
+    const v01 = {
       asr: {
         provider: "azure-stream",
         language: "zh-CN",
@@ -138,9 +164,11 @@ describe("mergeWithDefaults", () => {
       sound: { enabled: false },
       autostart: { enabled: false },
       // translate intentionally absent
-    };
+    } as unknown as AppConfig;
     const merged = mergeWithDefaults(v01);
     expect(merged.translate).toBeDefined();
+    expect(merged.input_mode).toBe("stt");
+    expect(merged.llm_speech).toEqual(defaultConfig().llm_speech);
     expect(merged.translate!.enabled).toBe(true);
     expect(merged.translate!.hotkey).toBe("f8");
     expect(merged.translate!.target_language).toBe("en");
@@ -149,6 +177,7 @@ describe("mergeWithDefaults", () => {
 
   it("preserves user-set values in sections that already exist", () => {
     const v01: AppConfig = {
+      input_mode: "stt",
       asr: {
         provider: "azure-stream",
         language: "zh-CN",
@@ -159,6 +188,7 @@ describe("mergeWithDefaults", () => {
         mode: "formal",
         provider_options: { key: "user-oai", endpoint: "https://x" },
       },
+      llm_speech: defaultConfig().llm_speech,
       inject: { mode: "clipboard" },
       hotkey: { key: "f10", min_hold_ms: 500 },
       sound: { enabled: false },
@@ -195,8 +225,10 @@ describe("mergeWithDefaults", () => {
     // threshold / max_duration fields default to push_to_talk so a
     // running deployment sees zero behavior change after upgrade.
     const v01: AppConfig = {
+      input_mode: "stt",
       asr: defaultConfig().asr,
       polish: defaultConfig().polish,
+      llm_speech: defaultConfig().llm_speech,
       inject: defaultConfig().inject,
       hotkey: { key: "f9", min_hold_ms: 250 },
       sound: defaultConfig().sound,
@@ -213,8 +245,10 @@ describe("mergeWithDefaults", () => {
 
   it("does not overwrite an explicit hotkey.behavior value", () => {
     const v02: AppConfig = {
+      input_mode: "stt",
       asr: defaultConfig().asr,
       polish: defaultConfig().polish,
+      llm_speech: defaultConfig().llm_speech,
       inject: defaultConfig().inject,
       hotkey: {
         key: "f9",

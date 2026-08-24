@@ -1,5 +1,8 @@
 {
   "_comment": "Template config — copy to config.json (gitignored) and fill in your keys.",
+  "_input_mode_choices": ["stt", "llm_speech"],
+  "input_mode": "llm_speech",
+  "_input_mode_hint": "llm_speech = Azure Speech Fast Transcription with enhancedMode (default, non-streaming). stt = streaming Azure/local ASR + separate LLM refine.",
   "asr": {
     "_provider_choices": ["azure-rest", "azure-stream"],
     "provider": "azure-stream",
@@ -19,6 +22,13 @@
       "deployment": "gpt-4o-mini",
       "api_version": "2024-08-01-preview"
     }
+  },
+  "llm_speech": {
+    "_comment": "Azure Speech LLM Speech enhanced transcription. Use a Speech or Foundry multi-service resource in a supported region.",
+    "endpoint": "https://YOUR-RESOURCE.cognitiveservices.azure.com/",
+    "key": "YOUR_AZURE_SPEECH_KEY",
+    "api_version": "2025-10-15",
+    "include_context": true
   },
   "inject": {
     "mode": "sendinput"

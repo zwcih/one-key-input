@@ -2,6 +2,7 @@
 // the JSON" — we preserve unknown keys during save by reading + merging.
 
 export interface AppConfig {
+  input_mode: "stt" | "llm_speech" | string;
   asr: {
     provider: string;
     language: string;
@@ -29,6 +30,12 @@ export interface AppConfig {
       api_version?: string;
       [k: string]: unknown;
     };
+  };
+  llm_speech: {
+    endpoint: string;
+    key: string;
+    api_version: string;
+    include_context: boolean;
   };
   inject: { mode: "sendinput" | "clipboard" | "auto" | string };
   hotkey: {
@@ -61,6 +68,7 @@ export interface AppConfig {
 
 export function defaultConfig(): AppConfig {
   return {
+    input_mode: "llm_speech",
     asr: {
       provider: "azure-stream",
       language: "zh-CN",
@@ -78,6 +86,12 @@ export function defaultConfig(): AppConfig {
         deployment: "gpt-4o-mini",
         api_version: "2024-08-01-preview",
       },
+    },
+    llm_speech: {
+      endpoint: "",
+      key: "",
+      api_version: "2025-10-15",
+      include_context: true,
     },
     inject: { mode: "sendinput" },
     hotkey: {
@@ -107,6 +121,13 @@ export function defaultConfig(): AppConfig {
 export function isFirstRun(c: AppConfig): boolean {
   const azurePlaceholder = (s?: string) =>
     !s || s.startsWith("YOUR_");
+  if (c.input_mode === "llm_speech") {
+    return (
+      azurePlaceholder(c.llm_speech.key) ||
+      !c.llm_speech.endpoint ||
+      c.llm_speech.endpoint.includes("YOUR")
+    );
+  }
   if (c.asr.provider.startsWith("azure")) {
     if (azurePlaceholder(c.asr.provider_options.key as string | undefined))
       return true;
@@ -137,8 +158,31 @@ export function mergeWithDefaults(c: AppConfig): AppConfig {
   // structuredClone so callers can't observe shared references between
   // the input, the defaults, and the result.
   const out = structuredClone(c) as AppConfig;
+  // Configs created before input_mode existed must retain the legacy STT
+  // pipeline. Only genuinely new configs use defaultConfig()'s LLM Speech.
+  if (out.input_mode === undefined) out.input_mode = "stt";
   if (out.asr === undefined) out.asr = d.asr;
   if (out.polish === undefined) out.polish = d.polish;
+  if (out.llm_speech === undefined) {
+    out.llm_speech = d.llm_speech;
+  } else {
+    if (out.llm_speech.endpoint === undefined) {
+      out.llm_speech.endpoint = d.llm_speech.endpoint;
+    }
+    if (out.llm_speech.key === undefined) {
+      out.llm_speech.key = d.llm_speech.key;
+    }
+    // The previous implementation used an Azure OpenAI preview API version.
+    if (
+      out.llm_speech.api_version === undefined ||
+      out.llm_speech.api_version === "2025-01-01-preview"
+    ) {
+      out.llm_speech.api_version = d.llm_speech.api_version;
+    }
+    if (out.llm_speech.include_context === undefined) {
+      out.llm_speech.include_context = d.llm_speech.include_context;
+    }
+  }
   if (out.inject === undefined) out.inject = d.inject;
   if (out.hotkey === undefined) {
     out.hotkey = d.hotkey;

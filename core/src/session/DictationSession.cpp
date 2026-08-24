@@ -42,6 +42,10 @@ DictationSession::DictationSession(const config::AppConfig& cfg,
       behavior_machine_(ParseBehavior(cfg.hotkey.behavior),
                         cfg.hotkey.smart_threshold_ms,
                         cfg.hotkey.max_duration_ms) {
+    if (cfg.input_mode == "llm_speech") {
+        llm_speech_ = std::make_unique<transcribe::LlmSpeechBackend>(cfg.llm_speech);
+        spdlog::info("[session] input_mode=llm_speech (audio-in LLM, no separate refine)");
+    }
     asr_->on_event = [this](const asr::AsrEvent& ev){
         switch (ev.kind) {
             case asr::AsrEventKind::Partial:
@@ -151,9 +155,12 @@ void DictationSession::StartRecording(Mode mode) {
     // Kick a UIA snapshot of the focus context in parallel with recording.
     // We freeze the foreground window at press time — if the user alt-tabs
     // mid-utterance, we still want context from where they *meant* to type.
-    // Skipped entirely when polish.use_context is false (saves ~80-150ms
-    // of UIA work + nothing reaches the LLM).
-    if (cfg_.polish.use_context) {
+    // Skipped entirely when context is disabled (saves ~80-150ms of UIA work
+    // + nothing reaches the LLM). In llm_speech mode this is additionally
+    // gated by llm_speech.include_context.
+    bool want_context = cfg_.polish.use_context &&
+                        (!UseLlmSpeech() || cfg_.llm_speech.include_context);
+    if (want_context) {
         focus_future_ = focus::SnapshotAsync(::GetForegroundWindow());
     }
 
@@ -162,16 +169,39 @@ void DictationSession::StartRecording(Mode mode) {
         final_text_.clear();
         inject_buf_.clear();
     }
+    {
+        std::lock_guard<std::mutex> lk(audio_mu_);
+        audio_buf_.clear();
+    }
 
-    asr_->Start();
+    // llm_speech buffers the whole clip and sends it to the audio LLM after
+    // Stop; it never touches the streaming ASR engine. STT feeds audio to the
+    // ASR engine live for streaming partials.
+    std::function<void(const int16_t*, size_t)> on_pcm;
+    if (UseLlmSpeech()) {
+        {
+            // Pre-reserve ~30s (16k mono) so the capture callback doesn't
+            // repeatedly reallocate under the lock mid-utterance. The vector
+            // still grows if the user talks longer.
+            std::lock_guard<std::mutex> lk(audio_mu_);
+            audio_buf_.reserve(16000 * 30);
+        }
+        on_pcm = [this](const int16_t* pcm, size_t n){
+            std::lock_guard<std::mutex> lk(audio_mu_);
+            audio_buf_.insert(audio_buf_.end(), pcm, pcm + n);
+        };
+    } else {
+        asr_->Start();
+        on_pcm = [this](const int16_t* pcm, size_t n){
+            asr_->FeedAudio(pcm, n);
+        };
+    }
 
-    bool ok = capture_->Start([this](const int16_t* pcm, size_t n){
-        asr_->FeedAudio(pcm, n);
-    });
+    bool ok = capture_->Start(std::move(on_pcm));
     if (!ok) {
         spdlog::error("[session] WASAPI capture start failed");
         SetPhase(Phase::Error, L"mic open failed");
-        asr_->Stop();
+        if (!UseLlmSpeech()) asr_->Stop();
         SetPhase(Phase::Idle);
         return;
     }
@@ -199,7 +229,11 @@ void DictationSession::StopAndProcess() {
     capture_->Stop();
     SetPhase(Phase::Recognizing);
 
-    std::thread([this]{ this->DoRecognizeAndPolish(); }).detach();
+    if (UseLlmSpeech()) {
+        std::thread([this]{ this->DoLlmSpeechTranscribe(); }).detach();
+    } else {
+        std::thread([this]{ this->DoRecognizeAndPolish(); }).detach();
+    }
 }
 
 void DictationSession::StartWatchdog() {
@@ -268,53 +302,10 @@ void DictationSession::DoRecognizeAndPolish() {
     }
     spdlog::info("[session] raw: {}", util::WideToUtf8(raw));
 
-    // Consume the focus snapshot we started at press time. Bounded wait —
-    // if UIA hasn't finished by now (rare; budget is 800ms, recording is
-    // usually longer), give up and polish without context.
-    focus::EffectiveContext ectx;
-    if (focus_future_.valid()) {
-        auto status = focus_future_.wait_for(std::chrono::milliseconds(200));
-        if (status == std::future_status::ready) {
-            auto snap = focus_future_.get();
-            spdlog::debug("[session] focus snapshot:{}",
-                          util::WideToUtf8(focus::DebugDump(snap)));
-            ectx = focus::Extract(snap);
-            if (ectx.any()) {
-                spdlog::info("[session] effective context: app=\"{}\" scene=\"{}\" "
-                             "typed_chars={} nearby_chars={}",
-                             util::WideToUtf8(ectx.app_label),
-                             util::WideToUtf8(ectx.scene_hint),
-                             ectx.user_typed.size(),
-                             ectx.recent_text.size());
-            } else {
-                spdlog::info("[session] effective context: empty");
-            }
-        } else {
-            spdlog::warn("[session] focus snapshot not ready after 200ms — dropped");
-        }
-    }
-
     inject::InjectTarget tgt;
     tgt.focused_hwnd = ::GetForegroundWindow();
 
-    polish::PolishContext pctx;
-    pctx.focus_app        = ectx.app_label;
-    pctx.scene_hint       = ectx.scene_hint;
-    pctx.recent_text      = ectx.recent_text;
-    pctx.user_typed       = ectx.user_typed;
-    pctx.surrounding_text = focus::AsPromptBlock(ectx);
-
-    if (mode_ == Mode::Translate) {
-        // Translation borrows the polish style ladder via the polisher's
-        // construction-time mode_ — we only flip the discriminator.
-        pctx.style           = "translate";
-        pctx.target_language = cfg_.translate.target_language;
-        pctx.source_language = cfg_.asr.language;
-        spdlog::info("[session] translate -> target='{}' source='{}'",
-                     pctx.target_language, pctx.source_language);
-    } else {
-        pctx.style = cfg_.polish.mode;
-    }
+    polish::PolishContext pctx = BuildContext();
 
     SetPhase(Phase::Polishing, raw);
 
@@ -366,6 +357,118 @@ void DictationSession::DoRecognizeAndPolish() {
     // (the raw transcript), but the user should know polish needs fixing.
     if (!any_token) {
         SetPhase(Phase::Error, L"polish failed — injected raw text");
+    }
+
+    SetPhase(Phase::Done);
+    SetPhase(Phase::Idle);
+}
+
+polish::PolishContext DictationSession::BuildContext() {
+    // Consume the focus snapshot we started at press time. Bounded wait —
+    // if UIA hasn't finished by now (rare; budget is 800ms, recording is
+    // usually longer), give up and proceed without context.
+    focus::EffectiveContext ectx;
+    if (focus_future_.valid()) {
+        auto status = focus_future_.wait_for(std::chrono::milliseconds(200));
+        if (status == std::future_status::ready) {
+            auto snap = focus_future_.get();
+            spdlog::debug("[session] focus snapshot:{}",
+                          util::WideToUtf8(focus::DebugDump(snap)));
+            ectx = focus::Extract(snap);
+            if (ectx.any()) {
+                spdlog::info("[session] effective context: app=\"{}\" scene=\"{}\" "
+                             "typed_chars={} nearby_chars={}",
+                             util::WideToUtf8(ectx.app_label),
+                             util::WideToUtf8(ectx.scene_hint),
+                             ectx.user_typed.size(),
+                             ectx.recent_text.size());
+            } else {
+                spdlog::info("[session] effective context: empty");
+            }
+        } else {
+            spdlog::warn("[session] focus snapshot not ready after 200ms — dropped");
+        }
+    }
+
+    polish::PolishContext pctx;
+    pctx.focus_app        = ectx.app_label;
+    pctx.scene_hint       = ectx.scene_hint;
+    pctx.recent_text      = ectx.recent_text;
+    pctx.user_typed       = ectx.user_typed;
+    pctx.surrounding_text = focus::AsPromptBlock(ectx);
+
+    if (mode_ == Mode::Translate) {
+        // Translation borrows the polish style ladder via the polisher's
+        // construction-time mode_ — we only flip the discriminator.
+        pctx.style           = "translate";
+        pctx.target_language = cfg_.translate.target_language;
+        pctx.source_language = cfg_.asr.language;
+        spdlog::info("[session] translate -> target='{}' source='{}'",
+                     pctx.target_language, pctx.source_language);
+    } else {
+        pctx.style = cfg_.polish.mode;
+    }
+    return pctx;
+}
+
+void DictationSession::DoLlmSpeechTranscribe() {
+    // Snapshot the recorded audio. In llm_speech mode the whole clip is sent
+    // to the audio LLM in one request — no streaming ASR, no separate refine.
+    std::vector<int16_t> audio;
+    {
+        std::lock_guard<std::mutex> lk(audio_mu_);
+        audio.swap(audio_buf_);
+    }
+    if (audio.empty()) {
+        spdlog::info("[session] llm_speech: empty audio, abort");
+        SetPhase(Phase::Idle);
+        return;
+    }
+    spdlog::info("[session] llm_speech: {} samples (~{}ms)",
+                 audio.size(), audio.size() / 16);
+
+    inject::InjectTarget tgt;
+    tgt.focused_hwnd = ::GetForegroundWindow();
+
+    polish::PolishContext pctx = BuildContext();
+
+    // Non-streaming: the user gets no live feedback while the model runs, so
+    // hold the phase at Polishing ("processing") until text arrives — this is
+    // what the tray/overlay render as the "processing" indicator.
+    SetPhase(Phase::Polishing);
+
+    bool injecting_phase_announced = false;
+    bool any_token = false;
+
+    llm_speech_->Transcribe(
+        audio.data(), audio.size(), pctx,
+        [this, tgt, &injecting_phase_announced, &any_token]
+        (std::wstring_view token, bool is_final) {
+            if (!token.empty()) any_token = true;
+            if (!injecting_phase_announced && !token.empty()) {
+                injecting_phase_announced = true;
+                SetPhase(Phase::Injecting);
+            }
+            std::lock_guard<std::mutex> lk(mu_);
+            if (!token.empty()) inject_buf_.append(token);
+            if (ShouldFlush(inject_buf_, is_final)) {
+                spdlog::debug("[session] inject flush {} chars", inject_buf_.size());
+                injector_->InjectChunk(inject_buf_, tgt);
+                inject_buf_.clear();
+            }
+            if (is_final) {
+                injector_->Commit(tgt);
+                auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now() - t_press_).count();
+                spdlog::info("[session] llm_speech done total {}ms (ok={})",
+                             total_ms, any_token);
+            }
+        });
+
+    // No text at all means the request failed — unlike STT there's no raw
+    // transcript to fall back to, so surface the error.
+    if (!any_token) {
+        SetPhase(Phase::Error, L"llm_speech failed — no text produced");
     }
 
     SetPhase(Phase::Done);

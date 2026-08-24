@@ -168,6 +168,49 @@ export default function App() {
       <main className="body">
         <p className={`intro ${firstRun ? "first-run" : ""}`}>{introText}</p>
 
+        {/* Input mode */}
+        <section className="group">
+          <h2>{t.groupInputMode}</h2>
+          <p className="group-desc">{t.groupInputModeDesc}</p>
+          <div className="field">
+            <label>{t.groupInputMode}</label>
+            <div className="radio-row">
+              {(
+                [
+                  ["stt", t.inputModeStt],
+                  ["llm_speech", t.inputModeLlmSpeech],
+                ] as const
+              ).map(([mode, label]) => (
+                <label key={mode}>
+                  <input
+                    type="radio"
+                    name="input-mode"
+                    value={mode}
+                    checked={cfg.input_mode === mode}
+                    onChange={() =>
+                      update((d) => {
+                        d.input_mode = mode;
+                        if (
+                          mode === "llm_speech" &&
+                          d.translate?.target_language === "ru"
+                        ) {
+                          d.translate.target_language = "en";
+                        }
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <p className="group-desc">
+            {cfg.input_mode === "llm_speech"
+              ? t.inputModeLlmSpeechHint
+              : t.inputModeSttHint}
+          </p>
+        </section>
+
         {/* Hotkey */}
         <section className="group">
           <h2>{t.groupHotkey}</h2>
@@ -274,6 +317,7 @@ export default function App() {
         </section>
 
         {/* ASR */}
+        {cfg.input_mode === "stt" && (
         <section className="group">
           <h2>{t.groupAsr}</h2>
           <p className="group-desc">{t.groupAsrDesc}</p>
@@ -343,12 +387,17 @@ export default function App() {
             </>
           )}
         </section>
+        )}
 
         {/* Polish */}
         <section className="group">
           <h2>{t.groupPolish}</h2>
-          <p className="group-desc">{t.groupPolishDesc}</p>
-          <div className="field">
+          <p className="group-desc">
+            {cfg.input_mode === "llm_speech"
+              ? t.groupPolishDescLlmSpeech
+              : t.groupPolishDesc}
+          </p>
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishProvider}</label>
             <select
               value={cfg.polish.provider}
@@ -359,7 +408,7 @@ export default function App() {
               <option value="openai-azure">openai-azure</option>
               <option value="openai">openai</option>
             </select>
-          </div>
+          </div>}
           <div className="field">
             <label>{t.polishMode}</label>
             <div className="radio-row">
@@ -380,7 +429,7 @@ export default function App() {
               ))}
             </div>
           </div>
-          <div className="field">
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishEndpoint}</label>
             <input
               type="text"
@@ -391,8 +440,8 @@ export default function App() {
                 )
               }
             />
-          </div>
-          <div className="field">
+          </div>}
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishKey}</label>
             <input
               type="password"
@@ -401,8 +450,8 @@ export default function App() {
                 update((d) => (d.polish.provider_options.key = e.target.value))
               }
             />
-          </div>
-          <div className="field">
+          </div>}
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishDeployment}</label>
             <input
               type="text"
@@ -414,8 +463,8 @@ export default function App() {
                 )
               }
             />
-          </div>
-          <div className="field">
+          </div>}
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishApiVersion}</label>
             <input
               type="text"
@@ -427,8 +476,8 @@ export default function App() {
                 )
               }
             />
-          </div>
-          <div className="field">
+          </div>}
+          {cfg.input_mode === "stt" && <div className="field">
             <label>{t.polishUseContext}</label>
             <input
               type="checkbox"
@@ -437,9 +486,72 @@ export default function App() {
                 update((d) => (d.polish.use_context = e.target.checked))
               }
             />
-          </div>
-          <p className="group-desc">{t.polishUseContextDesc}</p>
+          </div>}
+          {cfg.input_mode === "stt" && (
+            <p className="group-desc">{t.polishUseContextDesc}</p>
+          )}
         </section>
+
+        {cfg.input_mode === "llm_speech" && (
+          <section className="group">
+            <h2>{t.groupLlmSpeech}</h2>
+            <p className="group-desc">{t.groupLlmSpeechDesc}</p>
+            <div className="field">
+              <label htmlFor="llm-speech-endpoint">
+                {t.llmSpeechEndpoint}
+                <span className="hint">{t.llmSpeechEndpointHint}</span>
+              </label>
+              <input
+                id="llm-speech-endpoint"
+                type="text"
+                value={cfg.llm_speech.endpoint}
+                onChange={(e) =>
+                  update((d) => (d.llm_speech.endpoint = e.target.value))
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="llm-speech-key">{t.llmSpeechKey}</label>
+              <input
+                id="llm-speech-key"
+                type="password"
+                value={cfg.llm_speech.key}
+                onChange={(e) =>
+                  update((d) => (d.llm_speech.key = e.target.value))
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="llm-speech-api-version">
+                {t.llmSpeechApiVersion}
+              </label>
+              <input
+                id="llm-speech-api-version"
+                type="text"
+                value={cfg.llm_speech.api_version}
+                onChange={(e) =>
+                  update((d) => (d.llm_speech.api_version = e.target.value))
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="llm-speech-context">
+                {t.llmSpeechIncludeContext}
+              </label>
+              <input
+                id="llm-speech-context"
+                type="checkbox"
+                checked={cfg.llm_speech.include_context}
+                onChange={(e) =>
+                  update(
+                    (d) => (d.llm_speech.include_context = e.target.checked),
+                  )
+                }
+              />
+            </div>
+            <p className="group-desc">{t.llmSpeechIncludeContextDesc}</p>
+          </section>
+        )}
 
         {/* Translate */}
         <section className="group">
@@ -504,7 +616,9 @@ export default function App() {
               <option value="es">Español (es)</option>
               <option value="it">Italiano (it)</option>
               <option value="pt">Português (pt)</option>
-              <option value="ru">Русский (ru)</option>
+              {cfg.input_mode === "stt" && (
+                <option value="ru">Русский (ru)</option>
+              )}
             </select>
           </div>
           <div className="field">

@@ -2,6 +2,7 @@
 #include "Autostart.h"
 #include "SelfRestart.h"
 #include "../asr/AsrFactory.h"
+#include "../asr/NullAsrEngine.h"
 #include "../polish/PolisherFactory.h"
 #include "../log/Logger.h"
 #include "../util/Strings.h"
@@ -56,7 +57,14 @@ bool Application::Init() {
     try {
         bus_      = std::make_unique<session::EventBus>();
         capture_  = std::make_unique<audio::WasapiCapture>();
-        asr_      = asr::CreateAsrEngine(cfg_.asr);
+        // In llm_speech mode audio bypasses ASR entirely, so we don't build
+        // (and don't require credentials for) a real ASR engine.
+        if (cfg_.input_mode == "llm_speech") {
+            asr_ = std::make_unique<asr::NullAsrEngine>();
+            spdlog::info("[app] input_mode=llm_speech — ASR engine disabled");
+        } else {
+            asr_ = asr::CreateAsrEngine(cfg_.asr);
+        }
         polisher_ = polish::CreatePolisher(cfg_.polish);
         injector_ = std::make_unique<inject::InjectorStrategy>(cfg_.inject);
         session_  = std::make_unique<session::DictationSession>(

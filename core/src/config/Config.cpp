@@ -82,6 +82,20 @@ AppConfig Parse(const std::string& body) {
             c.polish.provider_options.merge_patch(p["provider_options"]);
         }
     }
+    // Input mode selector + llm_speech settings.
+    GetOpt(j, "input_mode", c.input_mode);
+    if (c.input_mode != "stt" && c.input_mode != "llm_speech") {
+        spdlog::warn("[config] unknown input_mode '{}' — falling back to stt",
+                     c.input_mode);
+        c.input_mode = "stt";
+    }
+    if (j.contains("llm_speech") && j["llm_speech"].is_object()) {
+        const auto& l = j["llm_speech"];
+        GetOpt(l, "endpoint",        c.llm_speech.endpoint);
+        GetOpt(l, "key",             c.llm_speech.key);
+        GetOpt(l, "api_version",     c.llm_speech.api_version);
+        GetOpt(l, "include_context", c.llm_speech.include_context);
+    }
     if (j.contains("inject") && j["inject"].is_object()) {
         GetOpt(j["inject"], "mode", c.inject.mode);
     }
@@ -161,6 +175,12 @@ bool IsFirstRun(const AppConfig& cfg) {
         if (!o.contains(k) || !o[k].is_string()) return {};
         return o[k].get<std::string>();
     };
+    // LLM Speech bypasses both ASR and the separate polish provider.
+    if (cfg.input_mode == "llm_speech") {
+        return cfg.llm_speech.endpoint.empty() ||
+               cfg.llm_speech.endpoint.find("YOUR") != std::string::npos ||
+               IsEmptyOrPlaceholder(cfg.llm_speech.key);
+    }
     // ASR: any provider that talks to Azure needs a key.
     if (cfg.asr.provider.rfind("azure", 0) == 0) {
         if (IsEmptyOrPlaceholder(get(cfg.asr.provider_options, "key"))) return true;
